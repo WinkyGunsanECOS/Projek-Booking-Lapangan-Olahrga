@@ -1,25 +1,32 @@
 # Projek Booking Lapangan Olahraga
 
-Aplikasi web pemesanan (*booking*) dan manajemen jadwal lapangan olahraga berbasis tim.
+Aplikasi web pemesanan (*booking*) dan manajemen jadwal lapangan olahraga berbasis tim menggunakan **Laravel** dan **PostgreSQL**.
 
 ## Prasyarat (Prerequisites)
 
 Pastikan perangkat sudah terinstal:
 - **Git**
 - **Docker Desktop** (untuk menjalankan database PostgreSQL secara lokal)
-- **Node.js** (v18 atau terbaru)
+- **PHP** (v8.2 atau terbaru)
+- **Composer** (Dependency Manager untuk PHP)
+- **Node.js & NPM** *(opsional, jika menggunakan Vite/Tailwind untuk aset frontend)*
 
 ## Panduan Instalasi Lokal
 
 1. **Clone repositori dan pindah ke branch `dev`**
    ```bash
-   git clone https://github.com/WinkyGunsanECOS/Projek-Booking-Lapangan-Olahrga.git
+   git clone [https://github.com/WinkyGunsanECOS/Projek-Booking-Lapangan-Olahrga.git](https://github.com/WinkyGunsanECOS/Projek-Booking-Lapangan-Olahrga.git)
    cd Projek-Booking-Lapangan-Olahrga
    git checkout dev
    ```
 
-2. **Konfigurasi Environment Variable**
-   Salin file `.env.example` menjadi `.env`:
+2. **Install Dependensi Laravel**
+   ```bash
+   composer install
+   ```
+
+3. **Konfigurasi Environment Variable**
+   Salin file `.env.example` menjadi `.env`, lalu buat *application key* Laravel:
    - **Windows (CMD):**
      ```cmd
      copy .env.example .env
@@ -28,21 +35,27 @@ Pastikan perangkat sudah terinstal:
      ```bash
      cp .env.example .env
      ```
-   *(Sesuaikan kredensial di dalam `.env` jika diperlukan).*
+   Lalu jalankan:
+   ```bash
+   php artisan key:generate
+   ```
+   *(Pastikan pengaturan `DB_CONNECTION=pgsql`, `DB_HOST=127.0.0.1`, `DB_PORT=5432`, `DB_DATABASE=booking_lapangan`, `DB_USERNAME=postgres`, dan `DB_PASSWORD=postgres123` di `.env` sudah sesuai dengan `docker-compose.yml`).*
 
-3. **Jalankan Database dengan Docker Compose**
-   Pastikan aplikasi Docker Desktop sudah berjalan, lalu jalankan perintah:
+4. **Jalankan Database dengan Docker Compose & Migrasi Tabel**
+   Pastikan aplikasi Docker Desktop sudah berjalan, lalu nyalakan kontainer database:
    ```bash
    docker compose up -d
    ```
-   Untuk mengecek apakah kontainer database (`booking_lapangan_db`) sudah aktif:
+   Setelah kontainer aktif, jalankan migrasi tabel Laravel:
    ```bash
-   docker ps
+   php artisan migrate
    ```
-   Untuk menghentikan kontainer setelah selesai bekerja:
+
+5. **Jalankan Server Lokal Laravel**
    ```bash
-   docker compose down
+   php artisan serve
    ```
+   Akses aplikasi melalui browser di `http://127.0.0.1:8000`.
 
 ## Panduan Git Workflow & Struktur Branch
 
@@ -58,7 +71,7 @@ Agar kode tidak saling menimpa, seluruh anggota tim wajib mengikuti aturan perca
    git checkout dev
    git pull origin dev
    ```
-2. Buat branch baru dari `dev` sesuai tugas (contoh: `feat/auth-login`, `feat/db-prisma`, `feat/admin-dashboard`):
+2. Buat branch baru dari `dev` sesuai tugas (contoh: `feat/auth-login`, `feat/booking-crud`, `feat/admin-dashboard`):
    ```bash
    git checkout -b feat/nama-fitur
    ```
