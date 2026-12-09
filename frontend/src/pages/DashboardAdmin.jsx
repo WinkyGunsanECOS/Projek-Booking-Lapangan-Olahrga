@@ -113,7 +113,7 @@ export default function DashboardAdmin() {
               Dashboard Pengelola
             </h1>
             <p className="text-[16px] leading-6 text-[#6b7280]">
-              Ringkasan operasional dan pendapatan Jaguar Arena.
+              Ringkasan operasional dan pendapatan Jaguar Space.
             </p>
           </div>
           <span className="font-semibold text-[16px] leading-6 text-[#6b7280] whitespace-nowrap">

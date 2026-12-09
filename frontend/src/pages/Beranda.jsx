@@ -63,7 +63,7 @@ export default function Beranda() {
               Halo, Udin
             </h1>
             <p className="text-[16px] leading-6 text-[#6b7280]">
-              Siap bertanding hari ini? Pantau jadwal main Anda atau pesan lapangan favorit di Jaguar Arena.
+              Siap bertanding hari ini? Pantau jadwal main Anda atau pesan lapangan favorit di Jaguar Space.
             </p>
           </section>
 

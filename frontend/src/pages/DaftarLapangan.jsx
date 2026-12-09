@@ -78,7 +78,7 @@ export default function DaftarLapangan() {
                 Pilih Lapangan
               </h1>
               <p className="text-[16px] leading-6 text-[#6b7280]">
-                Pesan lapangan olahraga favorit Anda di Jaguar Arena. Buka setiap hari pukul 08.00–22.00 WIB.
+                Pesan lapangan olahraga favorit Anda di Jaguar Space. Buka setiap hari pukul 08.00–22.00 WIB.
               </p>
             </div>
             <div className="flex gap-2 items-center">

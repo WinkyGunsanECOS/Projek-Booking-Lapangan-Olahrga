@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import UserNavbar from '../components/UserNavbar'
 import PelangganFooter from '../components/PelangganFooter'
 import iconBack from '../assets/Pembayaran/imgContainer.svg'
@@ -9,6 +9,35 @@ import iconTransfer from '../assets/Pembayaran/imgContainer2.svg'
 import iconEwallet from '../assets/Pembayaran/imgContainer3.svg'
 import iconTunai from '../assets/Pembayaran/imgContainer4.svg'
 import fotoLapangan from '../assets/Pembayaran/imgFotoLapanganFutsalA1.png'
+import { PAYMENT_TIMEOUT_MINUTES, PENDING_BOOKING_KEY } from '../config/booking'
+import { computeExpiresAt, getRemainingSeconds, isExpired } from '../lib/booking'
+
+const formatRupiah = (n) => 'Rp' + n.toLocaleString('id-ID')
+
+// Ambil booking Pending dari state navigasi atau sessionStorage (agar refresh tidak mereset timer).
+function loadPendingBooking(stateBooking) {
+  if (stateBooking?.expiresAt) return stateBooking
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(PENDING_BOOKING_KEY))
+    if (saved?.expiresAt) return saved
+  } catch {
+    // abaikan data rusak
+  }
+  // Fallback (akses langsung ke /pembayaran): buat hold baru dan simpan.
+  const createdAt = Date.now()
+  const fallback = {
+    court: { name: 'Futsal A1', sport: 'Futsal', image: fotoLapangan },
+    date: 'Rabu, 2 Des 2026',
+    timeRange: '19.00–21.00 WIB',
+    duration: 2,
+    total: 240000,
+    status: 'Pending',
+    createdAt,
+    expiresAt: computeExpiresAt(createdAt, PAYMENT_TIMEOUT_MINUTES),
+  }
+  sessionStorage.setItem(PENDING_BOOKING_KEY, JSON.stringify(fallback))
+  return fallback
+}
 
 const methods = [
   {
@@ -28,7 +57,7 @@ const methods = [
   {
     id: 'tunai',
     label: 'Tunai (simulasi)',
-    desc: 'Bayar di loket Jaguar Arena sebelum main',
+    desc: 'Bayar di loket Jaguar Space sebelum main',
     icon: iconTunai,
     iconSize: 'size-[22px]',
   },
@@ -55,13 +84,33 @@ function SummaryRow({ label, value }) {
 
 export default function Pembayaran() {
   const navigate = useNavigate()
+  const location = useLocation()
   const [method, setMethod] = useState('transfer')
-  const [seconds, setSeconds] = useState(6 * 60 + 21)
+  const [booking] = useState(() => loadPendingBooking(location.state?.booking))
+  const [now, setNow] = useState(() => Date.now())
+
+  const expired = isExpired(booking.expiresAt, now)
+  const seconds = getRemainingSeconds(booking.expiresAt, now)
 
   useEffect(() => {
-    const t = setInterval(() => setSeconds((s) => (s > 0 ? s - 1 : 0)), 1000)
+    if (expired) {
+      // Waktu habis: tandai Kedaluwarsa dan lepas hold slot.
+      sessionStorage.setItem(PENDING_BOOKING_KEY, JSON.stringify({ ...booking, status: 'Expired' }))
+      return undefined
+    }
+    const t = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(t)
-  }, [])
+  }, [expired, booking])
+
+  const handlePay = () => {
+    // Cek ulang saat klik, jangan hanya mengandalkan state tombol.
+    if (isExpired(booking.expiresAt, Date.now())) {
+      setNow(Date.now())
+      return
+    }
+    sessionStorage.removeItem(PENDING_BOOKING_KEY)
+    navigate('/pembayaran-berhasil')
+  }
 
   const selected = methods.find((m) => m.id === method)
 
@@ -83,16 +132,23 @@ export default function Pembayaran() {
 
             <div className="grid grid-cols-12 gap-8 w-full items-start">
               <section className="col-span-7 flex flex-col gap-6 items-start">
-                <div className="bg-[#fef3c7] border border-[#e5e7eb] flex items-center justify-between p-[25px] w-full">
+                <div
+                  role={expired ? 'alert' : undefined}
+                  className={`${expired ? 'bg-[#fee2e2]' : 'bg-[#fef3c7]'} border border-[#e5e7eb] flex items-center justify-between p-[25px] w-full`}
+                >
                   <div className="flex gap-3 items-start">
                     <div className="pt-0.5 h-[26px] w-6">
                       <img src={iconClock} alt="" className="size-6 block" />
                     </div>
                     <div className="flex flex-col gap-0.5">
-                      <p className="font-semibold text-[18px] leading-[26px] tracking-[-0.15px] text-[#92400e]">
-                        Selesaikan pembayaran sebelum waktu habis
+                      <p className={`font-semibold text-[18px] leading-[26px] tracking-[-0.15px] ${expired ? 'text-[#991b1b]' : 'text-[#92400e]'}`}>
+                        {expired ? 'Waktu pembayaran habis' : 'Selesaikan pembayaran sebelum waktu habis'}
                       </p>
-                      <p className="text-[16px] leading-6 text-[#92400e]">Slot lapangan ditahan sementara untuk Anda.</p>
+                      <p className={`text-[16px] leading-6 ${expired ? 'text-[#991b1b]' : 'text-[#92400e]'}`}>
+                        {expired
+                          ? 'Booking kedaluwarsa dan slot telah dilepas. Silakan buat booking baru.'
+                          : 'Slot lapangan ditahan sementara untuk Anda.'}
+                      </p>
                     </div>
                   </div>
                   <div className="bg-white border border-[#e5e7eb] px-[21px] py-[13px]">
@@ -152,32 +208,38 @@ export default function Pembayaran() {
               <aside className="col-span-5 bg-white border border-[#e5e7eb] shadow-[0px_1px_1.5px_rgba(17,24,39,0.06),0px_1px_1px_rgba(17,24,39,0.04)] flex flex-col gap-6 items-start p-[25px]">
                 <div className="border-b border-[#e5e7eb] flex items-center justify-between pb-[17px] w-full">
                   <h2 className="font-semibold text-[18px] leading-[26px] tracking-[-0.15px] text-[#111827]">Ringkasan Pesanan</h2>
-                  <span className="bg-[#fef3c7] rounded-full px-3 py-1 font-semibold text-[12px] leading-4 tracking-[0.25px] text-[#92400e]">Pending</span>
+                  {expired ? (
+                    <span className="bg-[#fee2e2] rounded-full px-3 py-1 font-semibold text-[12px] leading-4 tracking-[0.25px] text-[#991b1b]">Kedaluwarsa</span>
+                  ) : (
+                    <span className="bg-[#fef3c7] rounded-full px-3 py-1 font-semibold text-[12px] leading-4 tracking-[0.25px] text-[#92400e]">Pending</span>
+                  )}
                 </div>
                 <div className="flex gap-4 items-center w-full">
                   <div className="border border-[#e5e7eb] h-16 w-20 overflow-clip relative rounded-lg shrink-0">
-                    <img src={fotoLapangan} alt="Futsal A1" className="absolute -left-px -top-2 h-[95px] w-20 max-w-none object-cover" />
+                    <img src={booking.court?.image || fotoLapangan} alt={booking.court?.name} className="absolute -left-px -top-2 h-[95px] w-20 max-w-none object-cover" />
                   </div>
                   <div className="flex flex-col gap-1 items-start">
-                    <span className="bg-[#fef3c7] rounded-full px-[10px] py-0.5 font-semibold text-[12px] leading-4 tracking-[0.25px] text-[#92400e]">Futsal</span>
-                    <h3 className="font-semibold text-[18px] leading-[26px] tracking-[-0.15px] text-[#111827]">Futsal A1</h3>
+                    <span className="bg-[#fef3c7] rounded-full px-[10px] py-0.5 font-semibold text-[12px] leading-4 tracking-[0.25px] text-[#92400e]">{booking.court?.sport}</span>
+                    <h3 className="font-semibold text-[18px] leading-[26px] tracking-[-0.15px] text-[#111827]">{booking.court?.name}</h3>
                   </div>
                 </div>
                 <div className="border-t border-[#e5e7eb] flex flex-col gap-3 pt-[17px] w-full">
                   <SummaryRow label="Pemesan" value="Udin Serudin" />
-                  <SummaryRow label="Tanggal" value="Rabu, 2 Des 2026" />
-                  <SummaryRow label="Jam Main" value="19.00–21.00 WIB" />
-                  <SummaryRow label="Durasi" value="2 jam" />
+                  <SummaryRow label="Tanggal" value={booking.date} />
+                  <SummaryRow label="Jam Main" value={booking.timeRange} />
+                  <SummaryRow label="Durasi" value={`${booking.duration} jam`} />
                   <SummaryRow label="Metode" value={selected.label} />
                 </div>
                 <div className="border-t border-[#e5e7eb] flex items-baseline justify-between pt-[17px] w-full">
                   <span className="text-[16px] leading-6 text-[#6b7280]">Total Harga</span>
-                  <span className="font-bold text-[28px] leading-9 tracking-[-0.5px] text-[#111827]">Rp240.000</span>
+                  <span className="font-bold text-[28px] leading-9 tracking-[-0.5px] text-[#111827]">{formatRupiah(booking.total)}</span>
                 </div>
                 <button
                   type="button"
-                  onClick={() => navigate('/pembayaran-berhasil')}
-                  className="bg-[#f59e0b] hover:bg-[#d97706] h-12 w-full px-6 flex items-center justify-center cursor-pointer font-semibold text-[16px] leading-6 text-[#111827]"
+                  onClick={handlePay}
+                  disabled={expired}
+                  aria-disabled={expired}
+                  className="bg-[#f59e0b] hover:bg-[#d97706] h-12 w-full px-6 flex items-center justify-center cursor-pointer font-semibold text-[16px] leading-6 text-[#111827] disabled:bg-[#e5e7eb] disabled:text-[#9ca3af] disabled:hover:bg-[#e5e7eb] disabled:cursor-not-allowed"
                 >
                   Bayar Sekarang
                 </button>

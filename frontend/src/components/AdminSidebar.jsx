@@ -28,7 +28,7 @@ export default function AdminSidebar({ active }) {
         <Link to="/admin" className="flex gap-3 items-center rounded-lg w-full">
           <img src={adminLogo} alt="" className="size-[40px] object-cover" />
           <div className="flex flex-col">
-            <span className="font-semibold text-[18px] leading-[22.5px] tracking-[-0.15px] text-white">Jaguar Arena</span>
+            <span className="font-semibold text-[18px] leading-[22.5px] tracking-[-0.15px] text-white">Jaguar Space</span>
             <span className="font-semibold text-[12px] leading-[15px] tracking-[0.25px] text-[#e5e7eb]">Pengelola</span>
           </div>
         </Link>

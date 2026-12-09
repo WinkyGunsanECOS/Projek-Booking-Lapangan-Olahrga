@@ -5,6 +5,12 @@ import PelangganFooter from '../components/PelangganFooter'
 import iconSearch from '../assets/RiwayatBooking/imgContainer.svg'
 import dashAction from '../assets/RiwayatBooking/imgData.svg'
 import dashActionLast from '../assets/RiwayatBooking/imgData1.svg'
+import {
+  applyCancellations,
+  cancelById,
+  loadCancelledIds,
+  saveCancelledId,
+} from '../lib/bookingStore'
 
 const INITIAL_BOOKINGS = [
   {
@@ -60,11 +66,19 @@ const STATUS_BADGE = {
   expired: { label: 'Kedaluwarsa', cls: 'bg-[#f3f4f6] text-[#4b5563]' },
 }
 
+const canCancel = (b) => b.status === 'pending' || b.status === 'confirmed'
+const toCancelled = (b) => ({ ...b, status: 'cancelled' })
+
+// "Fetch" daftar dari sumber data (dasar + pembatalan yang sudah tersimpan).
+const fetchBookings = () => applyCancellations(INITIAL_BOOKINGS, loadCancelledIds(), toCancelled)
+
 export default function RiwayatBooking() {
-  const [bookings, setBookings] = useState(INITIAL_BOOKINGS)
+  const [bookings, setBookings] = useState(fetchBookings)
   const [activeTab, setActiveTab] = useState('all')
   const [search, setSearch] = useState('')
-  const [cancelTarget, setCancelTarget] = useState(null)
+  const [cancelTargetId, setCancelTargetId] = useState(null)
+  // Selalu diturunkan dari daftar terbaru berdasarkan ID, bukan menyimpan salinan baris lama.
+  const cancelTarget = bookings.find((b) => b.id === cancelTargetId) || null
 
   const filtered = bookings.filter((b) => {
     const matchTab = activeTab === 'all' || b.status === activeTab
@@ -75,13 +89,13 @@ export default function RiwayatBooking() {
   })
 
   const handleConfirmCancel = () => {
-    if (!cancelTarget) return
-    setBookings((prev) =>
-      prev.map((item) =>
-        item.id === cancelTarget.id ? { ...item, status: 'cancelled' } : item,
-      ),
-    )
-    setCancelTarget(null)
+    const id = cancelTargetId
+    setCancelTargetId(null) // reset modal baik sukses maupun tidak
+    if (!id) return
+    const { changed } = cancelById(bookings, id, canCancel, toCancelled)
+    if (!changed) return
+    saveCancelledId(id) // simpan agar tidak hilang saat halaman dibuka ulang
+    setBookings(fetchBookings()) // refetch dari sumber data
   }
 
   return (
@@ -95,7 +109,7 @@ export default function RiwayatBooking() {
               Riwayat Booking
             </h1>
             <p className="text-[16px] leading-6 text-[#6b7280]">
-              Pantau status pembayaran dan kelola seluruh pemesanan lapangan Anda di Jaguar Arena.
+              Pantau status pembayaran dan kelola seluruh pemesanan lapangan Anda di Jaguar Space.
             </p>
           </div>
 
@@ -204,7 +218,7 @@ export default function RiwayatBooking() {
                               </Link>
                               <button
                                 type="button"
-                                onClick={() => setCancelTarget(row)}
+                                onClick={() => setCancelTargetId(row.id)}
                                 className="bg-white border border-[#e5e7eb] hover:bg-[#fafaf9] h-[48px] px-4 inline-flex items-center justify-center font-semibold text-[16px] leading-6 text-[#111827] cursor-pointer transition-colors"
                               >
                                 Batalkan
@@ -249,7 +263,7 @@ export default function RiwayatBooking() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="modal-batalkan-title"
-          onClick={() => setCancelTarget(null)}
+          onClick={() => setCancelTargetId(null)}
         >
           <div
             className="bg-white border border-[#e5e7eb] rounded-[12px] shadow-[0px_16px_40px_0px_rgba(17,24,39,0.2)] p-[28px] w-[464px] max-w-full flex flex-col gap-6"
@@ -269,7 +283,7 @@ export default function RiwayatBooking() {
             <div className="flex gap-3 items-center justify-end">
               <button
                 type="button"
-                onClick={() => setCancelTarget(null)}
+                onClick={() => setCancelTargetId(null)}
                 className="bg-white border border-[#e5e7eb] hover:bg-[#fafaf9] rounded-[6px] px-[18px] py-[12px] font-semibold text-[16px] leading-6 text-[#111827] cursor-pointer transition-colors"
               >
                 Batal

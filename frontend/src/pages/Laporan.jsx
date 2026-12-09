@@ -121,7 +121,7 @@ export default function Laporan() {
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = `laporan-jaguar-arena-${period.toLowerCase().replace(/\s+/g, '-')}.csv`
+    a.download = `laporan-jaguar-space-${period.toLowerCase().replace(/\s+/g, '-')}.csv`
     a.click()
     URL.revokeObjectURL(url)
   }

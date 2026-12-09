@@ -89,7 +89,7 @@ export default function DetailLapangan() {
               <div className="aspect-[16/10] bg-[#f3f4f6] border border-[#e5e7eb] shadow-[0px_1px_3px_0px_rgba(17,24,39,0.06),0px_1px_2px_0px_rgba(17,24,39,0.04)] overflow-hidden w-full">
                 <img
                   src={court.image || defaultFotoFutsalA1}
-                  alt={`Lapangan ${court.name} Jaguar Arena`}
+                  alt={`Lapangan ${court.name} Jaguar Space`}
                   className="w-full h-full object-cover"
                 />
               </div>

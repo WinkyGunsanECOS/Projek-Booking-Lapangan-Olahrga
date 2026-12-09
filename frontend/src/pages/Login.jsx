@@ -19,7 +19,7 @@ export default function Login() {
       return;
     }
     if (password.length < 6) {
-      setError('Kata sandi salah. Silakan periksa kembali.');
+      setError('Email atau kata sandi salah.');
       return;
     }
     setError('');
@@ -34,7 +34,7 @@ export default function Login() {
           <section className="bg-white border border-[#e5e7eb] flex flex-1 flex-col gap-[24px] items-start max-w-[440px] min-w-px p-[33px] shadow-[0px_1px_1.5px_rgba(17,24,39,0.06),0px_1px_1px_rgba(17,24,39,0.04)]">
             <div className="flex flex-col gap-[4px] items-start w-full">
               <h1 className="font-bold text-[#111827] text-[28px] leading-[36px] tracking-[-0.5px] w-full">Masuk</h1>
-              <p className="text-[#6b7280] text-[16px] leading-[24px] w-full">Masuk ke akun Jaguar Arena Anda untuk mulai memesan.</p>
+              <p className="text-[#6b7280] text-[16px] leading-[24px] w-full">Masuk ke akun Jaguar Space Anda untuk mulai memesan.</p>
             </div>
             <form onSubmit={handleSubmit} className="flex flex-col gap-[24px] items-start w-full">
               <div className="flex flex-col gap-[8px] items-start w-full">

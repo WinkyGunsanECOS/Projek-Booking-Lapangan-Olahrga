@@ -94,7 +94,7 @@ export default function Landing() {
               </div>
               <div className="col-span-6 bg-[#f3f4f6] border border-[#e5e7eb] overflow-hidden p-px relative shadow-[0px_10px_20px_-5px_rgba(17,24,39,0.08)]">
                 <div className="relative size-full overflow-hidden">
-                  <img alt="Lapangan olahraga modern di Jaguar Arena" className="absolute inset-0 max-w-none object-cover pointer-events-none size-full" src={imgHero} />
+                  <img alt="Lapangan olahraga modern di Jaguar Space" className="absolute inset-0 max-w-none object-cover pointer-events-none size-full" src={imgHero} />
                 </div>
               </div>
             </section>
@@ -208,7 +208,7 @@ export default function Landing() {
             <div className="max-w-[1200px] w-full">
               <div className="flex items-center justify-between max-w-[inherit] p-[24px] size-full">
                 <div className="flex gap-[8px] items-center">
-                  <span className="font-semibold text-[#111827] text-[16px] leading-[24px] whitespace-nowrap">Jaguar Arena</span>
+                  <span className="font-semibold text-[#111827] text-[16px] leading-[24px] whitespace-nowrap">Jaguar Space</span>
                   <span className="text-[#6b7280] text-[16px] leading-[24px] whitespace-nowrap">·</span>
                   <span className="text-[#6b7280] text-[16px] leading-[24px] whitespace-nowrap">Jam Operasional 08.00–22.00 WIB</span>
                 </div>

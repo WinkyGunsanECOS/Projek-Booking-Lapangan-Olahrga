@@ -15,7 +15,7 @@ export default function UserNavbar({ active }) {
         <Link to="/beranda" className="flex gap-3 items-center rounded-lg">
           <img src={logo} alt="" className="size-[40px] object-cover" />
           <span className="font-semibold text-[20px] leading-[28px] tracking-[-0.5px] text-[#111827]">
-            Jspace
+            Jaguar Space
           </span>
         </Link>
         <nav className="flex gap-2 items-center">

@@ -8,6 +8,14 @@ import iconChevron from '../assets/FormBooking/chevron.svg'
 import iconMinus from '../assets/FormBooking/minus.svg'
 import iconPlus from '../assets/FormBooking/plus.svg'
 import defaultFotoFutsalA1 from '../assets/FormBooking/futsal-a1.png'
+import { CLOSE_HOUR, OPEN_HOUR, PAYMENT_TIMEOUT_MINUTES, PENDING_BOOKING_KEY } from '../config/booking'
+import {
+  MAX_DURATION,
+  MIN_DURATION,
+  computeExpiresAt,
+  findConflictHour,
+  isWithinOperatingHours,
+} from '../lib/booking'
 
 const START_HOURS = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
 const BOOKED_HOURS = new Set([10, 11, 15, 17, 18])
@@ -31,26 +39,31 @@ export default function FormBooking() {
   const [startHour, setStartHour] = useState(location.state?.startHour ?? 16)
   const [duration, setDuration] = useState(location.state?.duration ?? 2)
 
-  const conflictHour = Array.from({ length: duration }, (_, i) => startHour + i).find((h) =>
-    BOOKED_HOURS.has(h),
-  )
+  const conflictHour = findConflictHour(startHour, duration, BOOKED_HOURS)
+  const outOfHours = !isWithinOperatingHours(startHour, duration, OPEN_HOUR, CLOSE_HOUR)
+  const blocked = conflictHour !== undefined || outOfHours
 
-  const endHour = Math.min(startHour + duration, 22)
+  const endHour = startHour + duration
   const total = court.price * duration
 
-  const handleDecrease = () => setDuration((d) => Math.max(1, d - 1))
-  const handleIncrease = () => setDuration((d) => Math.min(4, d + 1))
+  const handleDecrease = () => setDuration((d) => Math.max(MIN_DURATION, d - 1))
+  const handleIncrease = () => setDuration((d) => Math.min(MAX_DURATION, d + 1))
 
   const handleContinue = () => {
-    navigate('/pembayaran', {
-      state: {
-        court,
-        date: dateLabel,
-        timeRange: `${padHour(startHour)}–${padHour(endHour)} WIB`,
-        duration,
-        total,
-      },
-    })
+    if (blocked) return
+    const createdAt = Date.now()
+    const booking = {
+      court,
+      date: dateLabel,
+      timeRange: `${padHour(startHour)}–${padHour(endHour)} WIB`,
+      duration,
+      total,
+      status: 'Pending',
+      createdAt,
+      expiresAt: computeExpiresAt(createdAt, PAYMENT_TIMEOUT_MINUTES),
+    }
+    sessionStorage.setItem(PENDING_BOOKING_KEY, JSON.stringify(booking))
+    navigate('/pembayaran', { state: { booking } })
   }
 
   return (
@@ -91,6 +104,25 @@ export default function FormBooking() {
                     </p>
                     <p className="text-[16px] leading-6 text-[#991b1b]">
                       Slot pukul {padHour(conflictHour)} sudah terisi. Pilih jam mulai atau durasi lain yang tersedia.
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {conflictHour === undefined && outOfHours && (
+                <div
+                  role="alert"
+                  className="bg-[#fee2e2] border border-[#e5e7eb] p-[17px] flex gap-3 items-start w-full"
+                >
+                  <div className="pt-[2px] shrink-0">
+                    <img src={iconAlert} alt="" className="size-[22px]" />
+                  </div>
+                  <div className="flex flex-col gap-[2px]">
+                    <p className="font-semibold text-[16px] leading-6 text-[#991b1b]">
+                      Di luar jam operasional
+                    </p>
+                    <p className="text-[16px] leading-6 text-[#991b1b]">
+                      Lapangan buka pukul {padHour(OPEN_HOUR)}–{padHour(CLOSE_HOUR)} WIB. Kurangi durasi atau pilih jam mulai lebih awal.
                     </p>
                   </div>
                 </div>
@@ -228,7 +260,10 @@ export default function FormBooking() {
               <button
                 type="button"
                 onClick={handleContinue}
-                className="bg-[#f59e0b] hover:bg-[#d97706] h-[48px] px-6 flex items-center justify-center w-full font-semibold text-[16px] leading-6 text-[#111827] cursor-pointer transition-colors"
+                disabled={blocked}
+                aria-disabled={blocked}
+                title={blocked ? 'Pilih slot yang tersedia untuk melanjutkan' : undefined}
+                className="bg-[#f59e0b] hover:bg-[#d97706] h-[48px] px-6 flex items-center justify-center w-full font-semibold text-[16px] leading-6 text-[#111827] cursor-pointer transition-colors disabled:bg-[#e5e7eb] disabled:text-[#9ca3af] disabled:hover:bg-[#e5e7eb] disabled:cursor-not-allowed"
               >
                 Lanjut ke Pembayaran
               </button>

@@ -20,7 +20,7 @@ export default function PembayaranBerhasil() {
                 Booking Terkonfirmasi
               </h1>
               <p className="text-[16px] leading-6 text-[#6b7280] max-w-[480px]">
-                Pembayaran Anda telah diterima. Tunjukkan kode booking saat tiba di Jaguar Arena.
+                Pembayaran Anda telah diterima. Tunjukkan kode booking saat tiba di Jaguar Space.
               </p>
               <div className="pt-1">
                 <div className="bg-[#fafaf9] border border-[#e5e7eb] rounded-[8px] px-[17px] py-[9px] flex gap-3 items-center">

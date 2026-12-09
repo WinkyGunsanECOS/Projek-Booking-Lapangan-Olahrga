@@ -4,6 +4,12 @@ import ToastSimpan from '../components/ToastSimpan'
 import iconChevron from '../assets/KelolaBooking/chevron.svg'
 import iconSearch from '../assets/KelolaBooking/search.svg'
 import iconClose from '../assets/KelolaBooking/close.svg'
+import {
+  applyCancellations,
+  cancelById,
+  loadCancelledIds,
+  saveCancelledId,
+} from '../lib/bookingStore'
 
 const INITIAL_BOOKINGS = [
   {
@@ -103,8 +109,14 @@ const STATUS_BADGE = {
 const COURTS = ['Semua Lapangan', 'Futsal A1', 'Padel D1', 'Badminton B1', 'Basket E1', 'Tenis C1']
 const STATUSES = ['Semua Status', 'Terkonfirmasi', 'Menunggu', 'Selesai', 'Dibatalkan']
 
+const canCancelBooking = (b) => b.status === 'Menunggu' || b.status === 'Terkonfirmasi'
+const toCancelled = (b) => ({ ...b, status: 'Dibatalkan', payStatus: 'Cancelled' })
+
+// "Fetch" daftar dari sumber data (dasar + pembatalan yang sudah tersimpan).
+const fetchBookings = () => applyCancellations(INITIAL_BOOKINGS, loadCancelledIds(), toCancelled)
+
 export default function KelolaBooking() {
-  const [bookings, setBookings] = useState(INITIAL_BOOKINGS)
+  const [bookings, setBookings] = useState(fetchBookings)
   const [startDate, setStartDate] = useState('2026-12-01')
   const [endDate, setEndDate] = useState('2026-12-10')
   const [courtFilter, setCourtFilter] = useState('Semua Lapangan')
@@ -130,9 +142,10 @@ export default function KelolaBooking() {
   }
 
   const handleConfirm = (id) => {
+    // Hanya booking Menunggu yang bisa dikonfirmasi (Dibatalkan tidak bisa "hidup" lagi).
     setBookings((prev) =>
       prev.map((b) =>
-        b.id === id
+        b.id === id && b.status === 'Menunggu'
           ? { ...b, status: 'Terkonfirmasi', payStatus: 'Paid', paidAt: '03 Des 2026, 23:25 WIB' }
           : b,
       ),
@@ -141,11 +154,11 @@ export default function KelolaBooking() {
   }
 
   const handleCancel = (id) => {
-    setBookings((prev) =>
-      prev.map((b) =>
-        b.id === id ? { ...b, status: 'Dibatalkan', payStatus: 'Cancelled' } : b,
-      ),
-    )
+    const { changed } = cancelById(bookings, id, canCancelBooking, toCancelled)
+    setSelectedId(null) // reset panel detail setelah aksi selesai
+    if (!changed) return
+    saveCancelledId(id) // simpan agar tidak hilang saat halaman dibuka ulang
+    setBookings(fetchBookings()) // refetch dari sumber data
     showToast('Perubahan tersimpan')
   }
 
@@ -297,7 +310,8 @@ export default function KelolaBooking() {
               ) : (
                 filtered.map((row) => {
                   const canConfirm = row.status === 'Menunggu'
-                  const canCancel = row.status === 'Menunggu' || row.status === 'Terkonfirmasi'
+                  const canCancel = canCancelBooking(row)
+                  const isCancelled = row.status === 'Dibatalkan'
 
                   return (
                     <tr
@@ -338,6 +352,7 @@ export default function KelolaBooking() {
                         className="px-3 py-[14.5px] text-right whitespace-nowrap"
                         onClick={(e) => e.stopPropagation()}
                       >
+                        {!isCancelled && (
                         <div className="flex gap-2 items-center justify-end">
                           <button
                             type="button"
@@ -364,6 +379,7 @@ export default function KelolaBooking() {
                             Batalkan
                           </button>
                         </div>
+                        )}
                       </td>
                     </tr>
                   )
@@ -505,6 +521,7 @@ export default function KelolaBooking() {
               </section>
             </div>
 
+            {selectedBooking.status !== 'Dibatalkan' && (
             <div className="border-t border-[#e5e7eb] px-6 py-4 flex gap-3">
               <button
                 type="button"
@@ -535,6 +552,7 @@ export default function KelolaBooking() {
                 Konfirmasi
               </button>
             </div>
+            )}
           </aside>
         </div>
       )}

@@ -9,7 +9,7 @@ export default function AuthAsideJaguar({ logo }) {
           <div className="relative shrink-0 size-[64px]">
             <img alt="" className="absolute inset-0 max-w-none object-cover pointer-events-none size-full" src={logo} />
           </div>
-          <p className="font-['Inter'] font-bold text-[28px] leading-[36px] text-white tracking-[-0.7px] whitespace-nowrap">Jaguar Arena</p>
+          <p className="font-['Inter'] font-bold text-[28px] leading-[36px] text-white tracking-[-0.7px] whitespace-nowrap">Jaguar Space</p>
         </div>
         <p className="font-['Inter'] font-bold text-[28px] leading-[36px] text-white tracking-[-0.5px] whitespace-nowrap">Booking lapangan, tanpa ribet</p>
         <div className="flex flex-col items-start pr-[27.39px]">

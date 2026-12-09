@@ -74,7 +74,7 @@ export default function JenisOlahraga() {
         {
           id: Date.now(),
           name,
-          desc: desc || 'Fasilitas olahraga standar Jaguar Arena.',
+          desc: desc || 'Fasilitas olahraga standar Jaguar Space.',
           courts: 0,
         },
       ])
@@ -97,7 +97,7 @@ export default function JenisOlahraga() {
               Jenis Olahraga
             </h1>
             <p className="text-[16px] leading-6 text-[#6b7280]">
-              Kelola kategori olahraga dan deskripsi fasilitas di Jaguar Arena.
+              Kelola kategori olahraga dan deskripsi fasilitas di Jaguar Space.
             </p>
           </div>
           <button
@@ -190,7 +190,7 @@ export default function JenisOlahraga() {
                 {editingId ? 'Ubah Jenis Olahraga' : 'Tambah Jenis Olahraga'}
               </h2>
               <p className="text-[16px] leading-6 text-[#4b5563]">
-                Kelola nama dan deskripsi jenis olahraga yang tersedia di Jaguar Arena.
+                Kelola nama dan deskripsi jenis olahraga yang tersedia di Jaguar Space.
               </p>
             </div>
 
