@@ -10,57 +10,75 @@ class FieldSeeder extends Seeder
 {
     public function run(): void
     {
-        $futsal = Sport::firstOrCreate(
-            ['slug' => 'futsal'],
-            ['name' => 'Futsal', 'description' => 'Lapangan futsal indoor berkualitas']
-        );
-
-        $badminton = Sport::firstOrCreate(
-            ['slug' => 'badminton'],
-            ['name' => 'Badminton', 'description' => 'Lapangan bulu tangkis standar internasional']
-        );
-
-        $padel = Sport::firstOrCreate(
-            ['slug' => 'padel'],
-            ['name' => 'Padel', 'description' => 'Lapangan padel modern dengan pencahayaan optimal']
-        );
-
-        $fields = [
+        $sports = [
             [
-                'sport_id' => $futsal->id,
-                'name' => 'Futsal A1',
-                'description' => 'Lapangan futsal rumput sintetis standar FIFA.',
-                'price_per_hour' => 150000,
-                'is_active' => true,
+                'name' => 'Futsal',
+                'slug' => 'futsal',
+                'description' => 'Olahraga futsal.',
+                'fields' => [
+                    ['name' => 'Futsal A1', 'price' => 120000],
+                    ['name' => 'Futsal A2', 'price' => 120000],
+                ],
             ],
             [
-                'sport_id' => $futsal->id,
-                'name' => 'Futsal A2',
-                'description' => 'Lapangan futsal lantai vinyl indoor.',
-                'price_per_hour' => 135000,
-                'is_active' => true,
+                'name' => 'Badminton',
+                'slug' => 'badminton',
+                'description' => 'Olahraga bulu tangkis.',
+                'fields' => [
+                    ['name' => 'Badminton B1', 'price' => 60000],
+                    ['name' => 'Badminton B2', 'price' => 60000],
+                ],
             ],
             [
-                'sport_id' => $badminton->id,
-                'name' => 'Badminton B1',
-                'description' => 'Lapangan badminton karpet standar BWF.',
-                'price_per_hour' => 75000,
-                'is_active' => true,
+                'name' => 'Tenis Lapangan',
+                'slug' => 'tenis-lapangan',
+                'description' => 'Olahraga tenis lapangan.',
+                'fields' => [
+                    ['name' => 'Tenis C1', 'price' => 100000],
+                    ['name' => 'Tenis C2', 'price' => 100000],
+                ],
             ],
             [
-                'sport_id' => $padel->id,
-                'name' => 'Padel D1',
-                'description' => 'Lapangan padel kaca panoramic indoor.',
-                'price_per_hour' => 250000,
-                'is_active' => true,
+                'name' => 'Padel',
+                'slug' => 'padel',
+                'description' => 'Olahraga padel.',
+                'fields' => [
+                    ['name' => 'Padel D1', 'price' => 180000],
+                    ['name' => 'Padel D2', 'price' => 180000],
+                ],
+            ],
+            [
+                'name' => 'Basket',
+                'slug' => 'basket',
+                'description' => 'Olahraga bola basket.',
+                'fields' => [
+                    ['name' => 'Basket E1', 'price' => 150000],
+                ],
             ],
         ];
 
-        foreach ($fields as $field) {
-            Field::firstOrCreate(
-                ['name' => $field['name']],
-                $field
+        foreach ($sports as $sportData) {
+            $sport = Sport::updateOrCreate(
+                ['slug' => $sportData['slug']],
+                [
+                    'name' => $sportData['name'],
+                    'description' => $sportData['description'],
+                ]
             );
+
+            foreach ($sportData['fields'] as $fieldData) {
+                Field::updateOrCreate(
+                    [
+                        'sport_id' => $sport->id,
+                        'name' => $fieldData['name'],
+                    ],
+                    [
+                        'description' => 'Lapangan ' . $fieldData['name'],
+                        'price_per_hour' => $fieldData['price'],
+                        'is_active' => true,
+                    ]
+                );
+            }
         }
     }
 }
