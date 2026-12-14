@@ -12,7 +12,9 @@ class FieldController extends Controller
 {
     public function sports(): JsonResponse
     {
-        $sports = Sport::all();
+        $sports = Sport::withCount([
+            'fields' => fn ($q) => $q->where('is_active', true),
+        ])->get();
 
         return response()->json([
             'status' => 'ok',
@@ -26,7 +28,8 @@ class FieldController extends Controller
 
         if ($request->filled('sport')) {
             $query->whereHas('sport', function ($q) use ($request) {
-                $q->where('slug', $request->sport);
+                $q->where('slug', $request->sport)
+                  ->orWhere('name', $request->sport);
             });
         }
 

@@ -1,4 +1,5 @@
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import { apiRequest } from '../lib/api'
 import adminLogo from '../assets/shared/admin-logo.png'
 import iDashboard from '../assets/shared/nav-dashboard.svg'
 import iSport from '../assets/shared/nav-sport.svg'
@@ -22,6 +23,20 @@ const items = [
  * ikon lainnya berwarna terang di atas latar gelap. Aset ikon dari Figma dipakai apa adanya.
  */
 export default function AdminSidebar({ active }) {
+  const navigate = useNavigate()
+
+  const handleLogout = async () => {
+    try {
+      await apiRequest('/logout', { method: 'POST' })
+    } catch {
+      // Tetap lanjut hapus sesi lokal jika token sudah kedaluwarsa
+    } finally {
+      localStorage.removeItem('token')
+      localStorage.removeItem('user')
+      navigate('/login', { replace: true })
+    }
+  }
+
   return (
     <aside className="bg-[#111827] flex flex-col justify-between min-h-[1024px] p-6 self-stretch shrink-0 w-[256px]">
       <div className="flex flex-col gap-8 w-full">
@@ -54,10 +69,14 @@ export default function AdminSidebar({ active }) {
         </nav>
       </div>
       <div className="border-t border-[#4b5563] pt-[17px] w-full">
-        <Link to="/login" className="flex gap-3 items-center px-[14px] py-[10px] w-full">
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="flex gap-3 items-center px-[14px] py-[10px] w-full hover:bg-white/5 cursor-pointer text-left"
+        >
           <img src={iLogout} alt="" className="size-5" />
           <span className="font-semibold text-[16px] leading-6 text-[#e5e7eb]">Keluar</span>
-        </Link>
+        </button>
       </div>
     </aside>
   )

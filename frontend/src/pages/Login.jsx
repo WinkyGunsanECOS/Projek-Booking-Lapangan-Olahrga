@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import AuthAsideJaguar from '../components/AuthAsideJaguar';
+import { apiRequest } from '../lib/api';
 import imgLogo from '../assets/Login/logo.png';
 import imgEye from '../assets/Login/eye.svg';
 import imgAlert from '../assets/Login/alert.svg';
@@ -11,19 +12,51 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [show, setShow] = useState(false);
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!email.trim() || !password) {
       setError('Email dan kata sandi wajib diisi.');
       return;
     }
-    if (password.length < 6) {
-      setError('Email atau kata sandi salah.');
-      return;
-    }
+
     setError('');
-    navigate(email.toLowerCase().includes('admin') ? '/admin' : '/beranda');
+    setLoading(true);
+
+    try {
+      const response = await apiRequest('/login', {
+        method: 'POST',
+        body: {
+          email: email.trim(),
+          password,
+        },
+      });
+
+      const payload = response?.data || response || {};
+      const token = payload.token || payload.access_token || response?.token;
+      let user = payload.user || response?.user;
+
+      if (token) {
+        localStorage.setItem('token', token);
+      }
+
+      if (!user && token) {
+        const meRes = await apiRequest('/me');
+        user = meRes?.data?.user || meRes?.data || meRes?.user || meRes;
+      }
+
+      if (user) {
+        localStorage.setItem('user', JSON.stringify(user));
+      }
+
+      const role = String(user?.role || '').toLowerCase();
+      navigate(role === 'admin' ? '/admin' : '/beranda', { replace: true });
+    } catch (err) {
+      setError(err.message || 'Email atau kata sandi salah.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -41,7 +74,7 @@ export default function Login() {
                 <label htmlFor="email" className="font-semibold text-[#111827] text-[16px] leading-[24px] w-full">Email</label>
                 <input
                   id="email"
-                  type="text"
+                  type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="udin.serudin@gmail.com"
@@ -57,7 +90,9 @@ export default function Login() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     className={`bg-white h-[48px] flex-1 min-w-px py-[14px] text-[16px] text-[#111827] outline-none ${
-                      error ? 'border-2 border-[#991b1b] pl-[18px] pr-[50px]' : 'border border-[#e5e7eb] pl-[17px] pr-[49px] focus:border-[#f59e0b]'
+                      error
+                        ? 'border-2 border-[#991b1b] pl-[18px] pr-[50px]'
+                        : 'border border-[#e5e7eb] pl-[17px] pr-[49px] focus:border-[#f59e0b]'
                     }`}
                   />
                   <button
@@ -76,15 +111,16 @@ export default function Login() {
                     <span className="relative shrink-0 size-[18px]">
                       <img alt="" className="absolute block inset-0 max-w-none size-full" src={imgAlert} />
                     </span>
-                    <p className="font-medium text-[#991b1b] text-[14px] leading-[20px] whitespace-nowrap">{error}</p>
+                    <p className="font-medium text-[#991b1b] text-[14px] leading-[20px]">{error}</p>
                   </div>
                 )}
               </div>
               <button
                 type="submit"
-                className="bg-[#f59e0b] cursor-pointer flex h-[48px] items-center justify-center px-[24px] w-full font-semibold text-[#111827] text-[16px] leading-[24px]"
+                disabled={loading}
+                className="bg-[#f59e0b] cursor-pointer flex h-[48px] items-center justify-center px-[24px] w-full font-semibold text-[#111827] text-[16px] leading-[24px] disabled:opacity-60"
               >
-                Masuk
+                {loading ? 'Memproses...' : 'Masuk'}
               </button>
             </form>
             <div className="border-[#e5e7eb] border-t w-full pt-[9px]">

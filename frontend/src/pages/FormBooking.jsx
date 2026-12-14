@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import UserNavbar from '../components/UserNavbar'
 import PelangganFooter from '../components/PelangganFooter'
+import { apiRequest } from '../lib/api'
 import iconBack from '../assets/FormBooking/back.svg'
 import iconAlert from '../assets/FormBooking/alert.svg'
 import iconChevron from '../assets/FormBooking/chevron.svg'
@@ -13,15 +14,19 @@ import {
   MAX_DURATION,
   MIN_DURATION,
   computeExpiresAt,
-  findConflictHour,
   isWithinOperatingHours,
 } from '../lib/booking'
 
 const START_HOURS = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
-const BOOKED_HOURS = new Set([10, 11, 15, 17, 18])
 
 const padHour = (h) => `${String(h).padStart(2, '0')}.00`
-const formatRupiah = (n) => 'Rp' + n.toLocaleString('id-ID')
+const padApiTime = (h) => `${String(h).padStart(2, '0')}:00`
+const formatRupiah = (n) => 'Rp' + (Number(n) || 0).toLocaleString('id-ID')
+
+function getTodayYMD() {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
 
 export default function FormBooking() {
   const location = useLocation()
@@ -34,44 +39,81 @@ export default function FormBooking() {
     price: 120000,
     image: defaultFotoFutsalA1,
   }
-  const dateLabel = location.state?.date || 'Rabu, 2 Des 2026'
+  const dateKey = location.state?.dateKey || getTodayYMD()
+  const dateLabel = location.state?.date || dateKey
+  const openHour = location.state?.openHour ?? OPEN_HOUR
+  const closeHour = location.state?.closeHour ?? CLOSE_HOUR
 
   const [startHour, setStartHour] = useState(location.state?.startHour ?? 16)
-  const [duration, setDuration] = useState(location.state?.duration ?? 2)
+  const [duration, setDuration] = useState(location.state?.duration ?? 1)
+  const [apiError, setApiError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
 
-  const conflictHour = findConflictHour(startHour, duration, BOOKED_HOURS)
-  const outOfHours = !isWithinOperatingHours(startHour, duration, OPEN_HOUR, CLOSE_HOUR)
-  const blocked = conflictHour !== undefined || outOfHours
-
+  const outOfHours = !isWithinOperatingHours(startHour, duration, openHour, closeHour)
   const endHour = startHour + duration
   const total = court.price * duration
 
-  const handleDecrease = () => setDuration((d) => Math.max(MIN_DURATION, d - 1))
-  const handleIncrease = () => setDuration((d) => Math.min(MAX_DURATION, d + 1))
+  const handleDecrease = () => {
+    setApiError('')
+    setDuration((d) => Math.max(MIN_DURATION, d - 1))
+  }
 
-  const handleContinue = () => {
-    if (blocked) return
-    const createdAt = Date.now()
-    const booking = {
-      court,
-      date: dateLabel,
-      timeRange: `${padHour(startHour)}–${padHour(endHour)} WIB`,
-      duration,
-      total,
-      status: 'Pending',
-      createdAt,
-      expiresAt: computeExpiresAt(createdAt, PAYMENT_TIMEOUT_MINUTES),
+  const handleIncrease = () => {
+    setApiError('')
+    setDuration((d) => Math.min(MAX_DURATION, d + 1))
+  }
+
+  const handleContinue = async () => {
+    if (outOfHours || submitting) return
+    setApiError('')
+    setSubmitting(true)
+
+    try {
+      const res = await apiRequest('/bookings', {
+        method: 'POST',
+        body: {
+          field_id: Number(court.id),
+          booking_date: dateKey,
+          start_time: padApiTime(startHour),
+          duration_hours: duration,
+        },
+      })
+
+      const created = res.data || res
+      const createdAt = Date.now()
+      const expiresAt = created.expires_at
+        ? new Date(created.expires_at).getTime()
+        : computeExpiresAt(createdAt, PAYMENT_TIMEOUT_MINUTES)
+
+      const bookingPayload = {
+        id: created.id,
+        booking_code: created.booking_code,
+        court,
+        date: dateLabel,
+        dateKey,
+        timeRange: `${padHour(startHour)}–${padHour(endHour)} WIB`,
+        duration,
+        total: Number(created.total_price ?? total),
+        status: 'Pending',
+        createdAt,
+        expiresAt,
+      }
+
+      sessionStorage.setItem(PENDING_BOOKING_KEY, JSON.stringify(bookingPayload))
+      navigate('/pembayaran', { state: { booking: bookingPayload } })
+    } catch (err) {
+      setApiError(err.message || 'Gagal membuat booking. Silakan pilih waktu lain.')
+    } finally {
+      setSubmitting(false)
     }
-    sessionStorage.setItem(PENDING_BOOKING_KEY, JSON.stringify(booking))
-    navigate('/pembayaran', { state: { booking } })
   }
 
   return (
     <div className="min-h-screen bg-[#fafaf9] flex flex-col justify-between">
       <UserNavbar active="lapangan" />
 
-      <main className="w-full px-[120px] flex-1">
-        <div className="max-w-[1200px] mx-auto w-full px-6 pt-8 pb-[187px] flex flex-col gap-8">
+      <main className="w-full px-6 lg:px-[120px] flex-1">
+        <div className="max-w-[1200px] mx-auto w-full pt-8 pb-[187px] flex flex-col gap-8">
           <div className="flex flex-col gap-4 w-full">
             <div className="pb-1">
               <Link
@@ -88,9 +130,9 @@ export default function FormBooking() {
             </h1>
           </div>
 
-          <div className="grid grid-cols-12 gap-8 items-start w-full">
-            <section className="col-span-7 flex flex-col gap-6">
-              {conflictHour !== undefined && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start w-full">
+            <section className="lg:col-span-7 flex flex-col gap-6">
+              {apiError && (
                 <div
                   role="alert"
                   className="bg-[#fee2e2] border border-[#e5e7eb] p-[17px] flex gap-3 items-start w-full"
@@ -100,16 +142,14 @@ export default function FormBooking() {
                   </div>
                   <div className="flex flex-col gap-[2px]">
                     <p className="font-semibold text-[16px] leading-6 text-[#991b1b]">
-                      Jadwal bentrok dengan booking lain
+                      Booking tidak dapat diproses
                     </p>
-                    <p className="text-[16px] leading-6 text-[#991b1b]">
-                      Slot pukul {padHour(conflictHour)} sudah terisi. Pilih jam mulai atau durasi lain yang tersedia.
-                    </p>
+                    <p className="text-[16px] leading-6 text-[#991b1b]">{apiError}</p>
                   </div>
                 </div>
               )}
 
-              {conflictHour === undefined && outOfHours && (
+              {!apiError && outOfHours && (
                 <div
                   role="alert"
                   className="bg-[#fee2e2] border border-[#e5e7eb] p-[17px] flex gap-3 items-start w-full"
@@ -122,7 +162,7 @@ export default function FormBooking() {
                       Di luar jam operasional
                     </p>
                     <p className="text-[16px] leading-6 text-[#991b1b]">
-                      Lapangan buka pukul {padHour(OPEN_HOUR)}–{padHour(CLOSE_HOUR)} WIB. Kurangi durasi atau pilih jam mulai lebih awal.
+                      Lapangan buka pukul {padHour(openHour)}–{padHour(closeHour)} WIB. Kurangi durasi atau pilih jam mulai lebih awal.
                     </p>
                   </div>
                 </div>
@@ -146,7 +186,10 @@ export default function FormBooking() {
                     <select
                       id="jam-mulai"
                       value={startHour}
-                      onChange={(e) => setStartHour(Number(e.target.value))}
+                      onChange={(e) => {
+                        setApiError('')
+                        setStartHour(Number(e.target.value))
+                      }}
                       className="appearance-none bg-white border border-[#e5e7eb] h-[48px] w-full px-4 pr-11 text-[16px] leading-6 text-[#111827] focus:outline-none focus:border-[#f59e0b] cursor-pointer"
                     >
                       {START_HOURS.map((h) => (
@@ -197,7 +240,7 @@ export default function FormBooking() {
               </div>
             </section>
 
-            <aside className="col-span-5 bg-white border border-[#e5e7eb] shadow-[0px_1px_1.5px_rgba(17,24,39,0.06),0px_1px_1px_rgba(17,24,39,0.04)] p-[25px] flex flex-col gap-6">
+            <aside className="lg:col-span-5 bg-white border border-[#e5e7eb] shadow-[0px_1px_1.5px_rgba(17,24,39,0.06),0px_1px_1px_rgba(17,24,39,0.04)] p-[25px] flex flex-col gap-6">
               <div className="flex gap-4 items-center w-full">
                 <div className="border border-[#e5e7eb] rounded-[8px] h-[64px] w-[80px] overflow-hidden shrink-0">
                   <img
@@ -260,12 +303,10 @@ export default function FormBooking() {
               <button
                 type="button"
                 onClick={handleContinue}
-                disabled={blocked}
-                aria-disabled={blocked}
-                title={blocked ? 'Pilih slot yang tersedia untuk melanjutkan' : undefined}
-                className="bg-[#f59e0b] hover:bg-[#d97706] h-[48px] px-6 flex items-center justify-center w-full font-semibold text-[16px] leading-6 text-[#111827] cursor-pointer transition-colors disabled:bg-[#e5e7eb] disabled:text-[#9ca3af] disabled:hover:bg-[#e5e7eb] disabled:cursor-not-allowed"
+                disabled={outOfHours || submitting}
+                className="bg-[#f59e0b] hover:bg-[#d97706] h-[48px] px-6 flex items-center justify-center w-full font-semibold text-[16px] leading-6 text-[#111827] cursor-pointer transition-colors disabled:bg-[#e5e7eb] disabled:text-[#9ca3af] disabled:cursor-not-allowed"
               >
-                Lanjut ke Pembayaran
+                {submitting ? 'Membuat Booking...' : 'Lanjut ke Pembayaran'}
               </button>
             </aside>
           </div>

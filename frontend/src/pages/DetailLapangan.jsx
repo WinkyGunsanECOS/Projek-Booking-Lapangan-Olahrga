@@ -1,69 +1,158 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import UserNavbar from '../components/UserNavbar'
 import PelangganFooter from '../components/PelangganFooter'
+import { apiRequest } from '../lib/api'
 import iconBack from '../assets/DetailLapangan/back.svg'
 import iconClock from '../assets/DetailLapangan/clock.svg'
 import defaultFotoFutsalA1 from '../assets/DetailLapangan/futsal-a1.png'
 
-const DATES = [
-  { key: '2026-12-02', day: 'Rab', num: '2', full: 'Rabu, 2 Des 2026' },
-  { key: '2026-12-03', day: 'Kam', num: '3', full: 'Kamis, 3 Des 2026' },
-  { key: '2026-12-04', day: 'Jum', num: '4', full: 'Jumat, 4 Des 2026' },
-  { key: '2026-12-05', day: 'Sab', num: '5', full: 'Sabtu, 5 Des 2026' },
-  { key: '2026-12-06', day: 'Min', num: '6', full: 'Minggu, 6 Des 2026' },
-  { key: '2026-12-07', day: 'Sen', num: '7', full: 'Senin, 7 Des 2026' },
-  { key: '2026-12-08', day: 'Sel', num: '8', full: 'Selasa, 8 Des 2026' },
-]
+const DAY_NAMES = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab']
 
-const ALL_SLOTS = [
-  '08.00', '09.00', '10.00', '11.00',
-  '12.00', '13.00', '14.00', '15.00',
-  '16.00', '17.00', '18.00', '19.00',
-  '20.00', '21.00',
-]
+function buildNext7Days() {
+  const days = []
+  const now = new Date()
+  for (let i = 0; i < 7; i += 1) {
+    const d = new Date(now)
+    d.setDate(now.getDate() + i)
+    const yyyy = d.getFullYear()
+    const mm = String(d.getMonth() + 1).padStart(2, '0')
+    const dd = String(d.getDate()).padStart(2, '0')
+    days.push({
+      key: `${yyyy}-${mm}-${dd}`,
+      day: DAY_NAMES[d.getDay()],
+      num: String(d.getDate()),
+      full: d.toLocaleDateString('id-ID', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+      }),
+      isToday: i === 0,
+      isoDay: d.getDay() === 0 ? 7 : d.getDay(),
+    })
+  }
+  return days
+}
 
-const BOOKED_SLOTS = new Set(['10.00', '11.00', '15.00', '17.00', '18.00'])
-
-const formatRupiah = (n) => 'Rp' + n.toLocaleString('id-ID')
+const formatRupiah = (n) => 'Rp' + (Number(n) || 0).toLocaleString('id-ID')
+const padHour = (h) => `${String(h).padStart(2, '0')}.00`
 
 export default function DetailLapangan() {
   const { id } = useParams()
   const location = useLocation()
   const navigate = useNavigate()
 
-  const court = location.state?.court || {
-    id: id || 1,
-    name: 'Futsal A1',
-    sport: 'Futsal',
-    price: 120000,
-    image: defaultFotoFutsalA1,
-  }
+  const dates = useMemo(() => buildNext7Days(), [])
+  const [court, setCourt] = useState(
+    location.state?.court || {
+      id: Number(id) || 1,
+      name: 'Memuat...',
+      sport: 'Olahraga',
+      price: 120000,
+      description: '',
+      image: defaultFotoFutsalA1,
+    }
+  )
+  const [operatingHours, setOperatingHours] = useState([])
+  const [selectedDate, setSelectedDate] = useState(dates[0])
+  const [selectedSlots, setSelectedSlots] = useState([])
 
-  const [selectedDate, setSelectedDate] = useState(DATES[0])
-  const [selectedSlots, setSelectedSlots] = useState(['19.00'])
+  useEffect(() => {
+    async function loadDetail() {
+      try {
+        const [fieldsRes, hoursRes] = await Promise.allSettled([
+          apiRequest('/fields'),
+          apiRequest('/operating-hours'),
+        ])
+
+        if (fieldsRes.status === 'fulfilled') {
+          const list = Array.isArray(fieldsRes.value)
+            ? fieldsRes.value
+            : fieldsRes.value?.data || []
+          const found = list.find((f) => String(f.id) === String(id))
+          if (found) {
+            setCourt((prev) => ({
+              ...prev,
+              id: found.id,
+              name: found.name,
+              sport: found.sport?.name || prev.sport,
+              price: Number(found.price_per_hour ?? prev.price),
+              description: found.description || prev.description,
+              image: found.image_url || prev.image || defaultFotoFutsalA1,
+            }))
+          }
+        }
+
+        if (hoursRes.status === 'fulfilled') {
+          const list = Array.isArray(hoursRes.value)
+            ? hoursRes.value
+            : hoursRes.value?.data || []
+          setOperatingHours(list.filter((h) => String(h.field_id) === String(id)))
+        }
+      } catch {
+        // Gunakan state fallback
+      }
+    }
+
+    loadDetail()
+  }, [id])
+
+  const daySchedule = useMemo(() => {
+    const match = operatingHours.find((h) => Number(h.day_of_week) === selectedDate.isoDay)
+    if (!match) return { open: 8, close: 22, isClosed: false }
+    if (match.is_closed) return { open: 8, close: 22, isClosed: true }
+    const open = parseInt((match.open_time || '08:00').slice(0, 2), 10)
+    const close = parseInt((match.close_time || '22:00').slice(0, 2), 10)
+    return { open, close, isClosed: false }
+  }, [operatingHours, selectedDate])
+
+  const availableSlots = useMemo(() => {
+    if (daySchedule.isClosed) return []
+    const currentHour = new Date().getHours()
+    const slots = []
+    for (let h = daySchedule.open; h < daySchedule.close; h += 1) {
+      const isPast = selectedDate.isToday && h <= currentHour
+      slots.push({
+        hour: h,
+        label: padHour(h),
+        disabled: isPast,
+      })
+    }
+    return slots
+  }, [daySchedule, selectedDate])
+
+  useEffect(() => {
+    const firstAvailable = availableSlots.find((s) => !s.disabled)
+    setSelectedSlots(firstAvailable ? [firstAvailable.hour] : [])
+  }, [selectedDate, availableSlots])
 
   const toggleSlot = (slot) => {
-    if (BOOKED_SLOTS.has(slot)) return
+    if (slot.disabled) return
     setSelectedSlots((prev) => {
-      if (prev.includes(slot)) {
-        return prev.length > 1 ? prev.filter((s) => s !== slot) : prev
+      if (prev.includes(slot.hour)) {
+        return prev.length > 1 ? prev.filter((h) => h !== slot.hour) : prev
       }
       if (prev.length >= 4) return prev
-      return [...prev, slot].sort()
+      return [...prev, slot.hour].sort((a, b) => a - b)
     })
   }
 
   const total = selectedSlots.length * court.price
 
   const handleBookNow = () => {
-    const startHour = parseInt(selectedSlots[0].split('.')[0], 10)
+    if (selectedSlots.length === 0) return
+    const startHour = selectedSlots[0]
+    const spanDuration = selectedSlots[selectedSlots.length - 1] - startHour + 1
     navigate('/booking', {
       state: {
         court,
+        dateKey: selectedDate.key,
         date: selectedDate.full,
         startHour,
-        duration: selectedSlots.length,
+        duration: Math.min(4, Math.max(1, spanDuration)),
+        openHour: daySchedule.open,
+        closeHour: daySchedule.close,
       },
     })
   }
@@ -72,8 +161,8 @@ export default function DetailLapangan() {
     <div className="min-h-screen bg-[#fafaf9] flex flex-col justify-between">
       <UserNavbar active="lapangan" />
 
-      <main className="w-full px-[120px] flex-1">
-        <div className="max-w-[1200px] mx-auto w-full px-6 pt-8 pb-[34px] flex flex-col gap-6">
+      <main className="w-full px-6 lg:px-[120px] flex-1">
+        <div className="max-w-[1200px] mx-auto w-full pt-8 pb-[34px] flex flex-col gap-6">
           <div className="pb-1">
             <Link
               to="/lapangan"
@@ -84,8 +173,8 @@ export default function DetailLapangan() {
             </Link>
           </div>
 
-          <div className="grid grid-cols-12 gap-8 items-start w-full">
-            <section className="col-span-7 flex flex-col gap-6">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start w-full">
+            <section className="lg:col-span-7 flex flex-col gap-6">
               <div className="aspect-[16/10] bg-[#f3f4f6] border border-[#e5e7eb] shadow-[0px_1px_3px_0px_rgba(17,24,39,0.06),0px_1px_2px_0px_rgba(17,24,39,0.04)] overflow-hidden w-full">
                 <img
                   src={court.image || defaultFotoFutsalA1}
@@ -106,9 +195,8 @@ export default function DetailLapangan() {
                 </h1>
 
                 <p className="text-[16px] leading-6 text-[#6b7280] max-w-[656px]">
-                  Lapangan futsal indoor berstandar turnamen dengan rumput sintetis empuk dan daya
-                  cengkeram optimal. Dilengkapi pencahayaan LED merata tanpa silau, jaring pengaman
-                  penuh, serta sirkulasi udara yang nyaman untuk permainan intens.
+                  {court.description ||
+                    'Lapangan olahraga standar turnamen di Jaguar Space dengan pencahayaan LED merata, permukaan berkualitas tinggi, serta sirkulasi udara nyaman untuk permainan intens.'}
                 </p>
 
                 <div className="bg-white border border-[#e5e7eb] p-[17px] flex gap-4 items-center w-full">
@@ -117,17 +205,19 @@ export default function DetailLapangan() {
                   </div>
                   <div className="flex flex-col">
                     <span className="font-medium text-[14px] leading-5 text-[#6b7280]">
-                      Jam Operasional
+                      Jam Operasional Hari Ini
                     </span>
                     <span className="font-semibold text-[18px] leading-[26px] tracking-[-0.15px] text-[#111827]">
-                      Setiap Hari, 08.00–22.00 WIB
+                      {daySchedule.isClosed
+                        ? 'Tutup pada hari ini'
+                        : `${padHour(daySchedule.open)}–${padHour(daySchedule.close)} WIB`}
                     </span>
                   </div>
                 </div>
               </div>
             </section>
 
-            <aside className="col-span-5 bg-white border border-[#e5e7eb] shadow-[0px_1px_1.5px_rgba(17,24,39,0.06),0px_1px_1px_rgba(17,24,39,0.04)] p-[25px] flex flex-col gap-6">
+            <aside className="lg:col-span-5 bg-white border border-[#e5e7eb] shadow-[0px_1px_1.5px_rgba(17,24,39,0.06),0px_1px_1px_rgba(17,24,39,0.04)] p-[25px] flex flex-col gap-6">
               <div className="border-b border-[#e5e7eb] pb-4 flex items-baseline justify-between w-full">
                 <span className="text-[16px] leading-6 text-[#6b7280]">Tarif Sewa</span>
                 <p className="flex items-baseline gap-1">
@@ -149,7 +239,7 @@ export default function DetailLapangan() {
                 </div>
 
                 <div className="grid grid-cols-7 gap-[6px] w-full" role="radiogroup" aria-label="Pilih tanggal main">
-                  {DATES.map((d) => {
+                  {dates.map((d) => {
                     const active = selectedDate.key === d.key
                     return (
                       <button
@@ -186,7 +276,7 @@ export default function DetailLapangan() {
                     Pilih Jam Main
                   </h2>
                   <span className="font-medium text-[14px] leading-5 text-[#6b7280]">
-                    Durasi 1 jam/slot
+                    Maks. 4 jam
                   </span>
                 </div>
 
@@ -197,7 +287,7 @@ export default function DetailLapangan() {
                   </div>
                   <div className="flex gap-2 items-center">
                     <span className="bg-[#f3f4f6] border border-[#d1d5db] rounded-full size-[14px]" />
-                    <span className="font-medium text-[14px] leading-5 text-[#6b7280]">Terisi</span>
+                    <span className="font-medium text-[14px] leading-5 text-[#6b7280]">Lewat / Tutup</span>
                   </div>
                   <div className="flex gap-2 items-center">
                     <span className="bg-[#f59e0b] border border-[#f59e0b] rounded-full size-[14px]" />
@@ -205,40 +295,45 @@ export default function DetailLapangan() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-4 gap-[10px] w-full">
-                  {ALL_SLOTS.map((slot) => {
-                    const isBooked = BOOKED_SLOTS.has(slot)
-                    const isSelected = selectedSlots.includes(slot)
-                    if (isBooked) {
+                {daySchedule.isClosed ? (
+                  <p className="text-[14px] text-[#991b1b] bg-[#fee2e2] p-3">
+                    Lapangan tutup pada tanggal ini. Silakan pilih tanggal lain.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-4 gap-[10px] w-full">
+                    {availableSlots.map((slot) => {
+                      const isSelected = selectedSlots.includes(slot.hour)
+                      if (slot.disabled) {
+                        return (
+                          <div
+                            key={slot.hour}
+                            className="bg-[#f3f4f6] border border-[#e5e7eb] rounded-[8px] h-[44px] flex items-center justify-center font-semibold text-[16px] leading-6 text-[#9ca3af] line-through select-none"
+                          >
+                            {slot.label}
+                          </div>
+                        )
+                      }
                       return (
-                        <div
-                          key={slot}
-                          className="bg-[#f3f4f6] border border-[#e5e7eb] rounded-[8px] h-[44px] flex items-center justify-center font-semibold text-[16px] leading-6 text-[#4b5563] line-through select-none"
+                        <button
+                          key={slot.hour}
+                          type="button"
+                          onClick={() => toggleSlot(slot)}
+                          className={`h-[44px] rounded-[8px] border-2 border-[#f59e0b] flex items-center justify-center font-semibold text-[16px] leading-6 text-[#111827] cursor-pointer transition-colors ${
+                            isSelected ? 'bg-[#f59e0b]' : 'bg-white hover:bg-[#fef3c7]'
+                          }`}
                         >
-                          {slot}
-                        </div>
+                          {slot.label}
+                        </button>
                       )
-                    }
-                    return (
-                      <button
-                        key={slot}
-                        type="button"
-                        onClick={() => toggleSlot(slot)}
-                        className={`h-[44px] rounded-[8px] border-2 border-[#f59e0b] flex items-center justify-center font-semibold text-[16px] leading-6 text-[#111827] cursor-pointer transition-colors ${
-                          isSelected ? 'bg-[#f59e0b]' : 'bg-white hover:bg-[#fef3c7]'
-                        }`}
-                      >
-                        {slot}
-                      </button>
-                    )
-                  })}
-                </div>
+                    })}
+                  </div>
+                )}
               </div>
 
               <div className="border-t border-[#e5e7eb] pt-[17px] flex flex-col gap-4 w-full">
                 <div className="flex items-center justify-between w-full">
                   <span className="text-[16px] leading-6 text-[#6b7280]">
-                    {selectedSlots.length} slot ({selectedSlots.join(', ')})
+                    {selectedSlots.length} slot ({selectedSlots.map(padHour).join(', ')})
                   </span>
                   <span className="font-semibold text-[20px] leading-[28px] tracking-[-0.25px] text-[#111827]">
                     {formatRupiah(total)}
@@ -248,7 +343,8 @@ export default function DetailLapangan() {
                 <button
                   type="button"
                   onClick={handleBookNow}
-                  className="bg-[#f59e0b] hover:bg-[#d97706] h-[48px] px-6 flex items-center justify-center w-full font-semibold text-[16px] leading-6 text-[#111827] cursor-pointer transition-colors"
+                  disabled={selectedSlots.length === 0}
+                  className="bg-[#f59e0b] hover:bg-[#d97706] disabled:bg-[#e5e7eb] disabled:text-[#9ca3af] h-[48px] px-6 flex items-center justify-center w-full font-semibold text-[16px] leading-6 text-[#111827] cursor-pointer transition-colors"
                 >
                   Pesan Sekarang
                 </button>

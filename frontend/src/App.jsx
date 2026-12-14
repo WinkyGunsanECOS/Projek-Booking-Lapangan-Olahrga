@@ -16,6 +16,30 @@ import JamOperasional from './pages/JamOperasional'
 import KelolaBooking from './pages/KelolaBooking'
 import Laporan from './pages/Laporan'
 
+function getAuthSession() {
+  const token = localStorage.getItem('token')
+  try {
+    const user = JSON.parse(localStorage.getItem('user') || 'null')
+    return { token, user, role: String(user?.role || '').toLowerCase() }
+  } catch {
+    return { token, user: null, role: '' }
+  }
+}
+
+function RequireCustomer({ children }) {
+  const { token, role } = getAuthSession()
+  if (!token) return <Navigate to="/login" replace />
+  if (role === 'admin') return <Navigate to="/admin" replace />
+  return children
+}
+
+function RequireAdmin({ children }) {
+  const { token, role } = getAuthSession()
+  if (!token) return <Navigate to="/login" replace />
+  if (role !== 'admin') return <Navigate to="/beranda" replace />
+  return children
+}
+
 export default function App() {
   return (
     <BrowserRouter>
@@ -24,20 +48,20 @@ export default function App() {
         <Route path="/login" element={<Login />} />
         <Route path="/registrasi" element={<Registrasi />} />
 
-        <Route path="/beranda" element={<Beranda />} />
-        <Route path="/lapangan" element={<DaftarLapangan />} />
-        <Route path="/lapangan/:id" element={<DetailLapangan />} />
-        <Route path="/booking" element={<FormBooking />} />
-        <Route path="/pembayaran" element={<Pembayaran />} />
-        <Route path="/pembayaran-berhasil" element={<PembayaranBerhasil />} />
-        <Route path="/riwayat" element={<RiwayatBooking />} />
+        <Route path="/beranda" element={<RequireCustomer><Beranda /></RequireCustomer>} />
+        <Route path="/lapangan" element={<RequireCustomer><DaftarLapangan /></RequireCustomer>} />
+        <Route path="/lapangan/:id" element={<RequireCustomer><DetailLapangan /></RequireCustomer>} />
+        <Route path="/booking" element={<RequireCustomer><FormBooking /></RequireCustomer>} />
+        <Route path="/pembayaran" element={<RequireCustomer><Pembayaran /></RequireCustomer>} />
+        <Route path="/pembayaran-berhasil" element={<RequireCustomer><PembayaranBerhasil /></RequireCustomer>} />
+        <Route path="/riwayat" element={<RequireCustomer><RiwayatBooking /></RequireCustomer>} />
 
-        <Route path="/admin" element={<DashboardAdmin />} />
-        <Route path="/admin/jenis-olahraga" element={<JenisOlahraga />} />
-        <Route path="/admin/lapangan" element={<KelolaLapangan />} />
-        <Route path="/admin/jam-operasional" element={<JamOperasional />} />
-        <Route path="/admin/booking" element={<KelolaBooking />} />
-        <Route path="/admin/laporan" element={<Laporan />} />
+        <Route path="/admin" element={<RequireAdmin><DashboardAdmin /></RequireAdmin>} />
+        <Route path="/admin/jenis-olahraga" element={<RequireAdmin><JenisOlahraga /></RequireAdmin>} />
+        <Route path="/admin/lapangan" element={<RequireAdmin><KelolaLapangan /></RequireAdmin>} />
+        <Route path="/admin/jam-operasional" element={<RequireAdmin><JamOperasional /></RequireAdmin>} />
+        <Route path="/admin/booking" element={<RequireAdmin><KelolaBooking /></RequireAdmin>} />
+        <Route path="/admin/laporan" element={<RequireAdmin><Laporan /></RequireAdmin>} />
 
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

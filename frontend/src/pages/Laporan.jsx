@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import AdminSidebar from '../components/AdminSidebar'
+import { apiRequest } from '../lib/api'
 import iconAvg from '../assets/Laporan/icon-avg.svg'
 import gridLine from '../assets/Laporan/grid-line.svg'
 import axisLine from '../assets/Laporan/axis-line.svg'
@@ -11,109 +12,152 @@ import bar5 from '../assets/Laporan/bar-5.svg'
 import donutSvg from '../assets/Laporan/donut.svg'
 import iconExport from '../assets/Laporan/icon-export.svg'
 
-const PERIOD_DATA = {
-  'Hari Ini': {
-    revenue: 'Rp2.880.000',
-    revDelta: '+6%',
-    bookings: '24',
-    bookDelta: '+4%',
-    avg: 'Rp120.000',
-    donutTotal: 'Rp2,9 jt',
-  },
-  '7 Hari': {
-    revenue: 'Rp12.480.000',
-    revDelta: '+9%',
-    bookings: '72',
-    bookDelta: '+5%',
-    avg: 'Rp173.333',
-    donutTotal: 'Rp12,5 jt',
-  },
-  'Bulan Ini': {
-    revenue: 'Rp48.600.000',
-    revDelta: '+12%',
-    bookings: '248',
-    bookDelta: '+8%',
-    avg: 'Rp195.968',
-    donutTotal: 'Rp48,6 jt',
-  },
-  Kustom: {
-    revenue: 'Rp94.200.000',
-    revDelta: '+15%',
-    bookings: '482',
-    bookDelta: '+11%',
-    avg: 'Rp195.436',
-    donutTotal: 'Rp94,2 jt',
-  },
+const PERIODS = ['Hari Ini', '7 Hari', 'Bulan Ini', 'Tahun Ini']
+const SPORT_COLORS = ['bg-[#f59e0b]', 'bg-[#111827]', 'bg-[#166534]', 'bg-[#1e40af]', 'bg-[#d1d5db]']
+const BAR_SLOTS = [
+  { img: bar1, inset: 'inset-[24.4%_75.36%_16%_14.64%]', valTop: '17%', labelLeft: '14.5%', valLeft: '16.5%' },
+  { img: bar2, inset: 'inset-[30.4%_58.57%_16%_31.43%]', valTop: '23%', labelLeft: '31.5%', valLeft: '33.5%' },
+  { img: bar3, inset: 'inset-[38%_41.79%_16%_48.21%]', valTop: '30.6%', labelLeft: '48.2%', valLeft: '50.5%' },
+  { img: bar4, inset: 'inset-[44.8%_25%_16%_65%]', valTop: '37.4%', labelLeft: '65.3%', valLeft: '67.3%' },
+  { img: bar5, inset: 'inset-[49.6%_8.21%_16%_81.79%]', valTop: '42.2%', labelLeft: '79.5%', valLeft: '84.2%' },
+]
+
+const formatRupiah = (n) => 'Rp' + (Number(n) || 0).toLocaleString('id-ID')
+const formatShortJuta = (n) => {
+  const num = Number(n) || 0
+  if (num >= 1000000) return `Rp${(num / 1000000).toFixed(1).replace('.', ',')} jt`
+  if (num >= 1000) return `Rp${Math.round(num / 1000)} rb`
+  return `Rp${num}`
 }
 
-const DONUT_LEGEND = [
-  { name: 'Futsal', pct: '34%', color: 'bg-[#f59e0b]' },
-  { name: 'Padel', pct: '24%', color: 'bg-[#111827]' },
-  { name: 'Basket', pct: '18%', color: 'bg-[#166534]' },
-  { name: 'Tenis Lapangan', pct: '14%', color: 'bg-[#1e40af]' },
-  { name: 'Badminton', pct: '10%', color: 'bg-[#d1d5db]' },
-]
+function toYMD(dateObj) {
+  return `${dateObj.getFullYear()}-${String(dateObj.getMonth() + 1).padStart(2, '0')}-${String(
+    dateObj.getDate(),
+  ).padStart(2, '0')}`
+}
 
-const REVENUE_ROWS = [
-  {
-    court: 'Futsal A1',
-    sport: 'Futsal',
-    bookings: 62,
-    hours: '104 jam',
-    total: 'Rp12.480.000',
-    share: '25,7%',
-  },
-  {
-    court: 'Padel D1',
-    sport: 'Padel',
-    bookings: 48,
-    hours: '62 jam',
-    total: 'Rp11.160.000',
-    share: '23,0%',
-  },
-  {
-    court: 'Basket E1',
-    sport: 'Basket',
-    bookings: 40,
-    hours: '64 jam',
-    total: 'Rp9.600.000',
-    share: '19,8%',
-  },
-  {
-    court: 'Tenis C1',
-    sport: 'Tenis Lapangan',
-    bookings: 46,
-    hours: '82 jam',
-    total: 'Rp8.200.000',
-    share: '16,9%',
-  },
-  {
-    court: 'Badminton B1',
-    sport: 'Badminton',
-    bookings: 52,
-    hours: '119 jam',
-    total: 'Rp7.160.000',
-    share: '14,6%',
-  },
-]
-
-const BAR_ITEMS = [
-  { label: 'Futsal A1', val: '12,4 jt', img: bar1, inset: 'inset-[24.4%_75.36%_16%_14.64%]', valTop: '17%', labelLeft: '14.5%', valLeft: '16.5%' },
-  { label: 'Padel D1', val: '11,2 jt', img: bar2, inset: 'inset-[30.4%_58.57%_16%_31.43%]', valTop: '23%', labelLeft: '31.5%', valLeft: '33.5%' },
-  { label: 'Basket E1', val: '9,6 jt', img: bar3, inset: 'inset-[38%_41.79%_16%_48.21%]', valTop: '30.6%', labelLeft: '48.2%', valLeft: '50.5%' },
-  { label: 'Tenis C1', val: '8,2 jt', img: bar4, inset: 'inset-[44.8%_25%_16%_65%]', valTop: '37.4%', labelLeft: '65.3%', valLeft: '67.3%' },
-  { label: 'Badminton B1', val: '7,2 jt', img: bar5, inset: 'inset-[49.6%_8.21%_16%_81.79%]', valTop: '42.2%', labelLeft: '79.5%', valLeft: '84.2%' },
-]
+function getDateRange(period) {
+  const now = new Date()
+  const end = toYMD(now)
+  const startObj = new Date(now)
+  if (period === 'Hari Ini') {
+    return { start_date: end, end_date: end }
+  }
+  if (period === '7 Hari') {
+    startObj.setDate(now.getDate() - 6)
+    return { start_date: toYMD(startObj), end_date: end }
+  }
+  if (period === 'Bulan Ini') {
+    startObj.setDate(1)
+    return { start_date: toYMD(startObj), end_date: end }
+  }
+  startObj.setMonth(0, 1)
+  return { start_date: toYMD(startObj), end_date: end }
+}
 
 export default function Laporan() {
   const [period, setPeriod] = useState('Bulan Ini')
-  const summary = PERIOD_DATA[period]
+  const [report, setReport] = useState({
+    successful_transactions: 0,
+    total_revenue: 0,
+    revenue_by_field: [],
+    revenue_by_sport: [],
+  })
+  const [fieldsMeta, setFieldsMeta] = useState({})
+  const [bookingsMeta, setBookingsMeta] = useState([])
+
+  useEffect(() => {
+    async function loadReport() {
+      const range = getDateRange(period)
+      const [revRes, fieldsRes, bookingsRes] = await Promise.allSettled([
+        apiRequest(`/admin/reports/revenue?start_date=${range.start_date}&end_date=${range.end_date}`),
+        apiRequest('/admin/fields'),
+        apiRequest('/admin/bookings?per_page=100'),
+      ])
+
+      if (revRes.status === 'fulfilled') {
+        const data = revRes.value?.data || revRes.value || {}
+        setReport({
+          successful_transactions: Number(data.successful_transactions || 0),
+          total_revenue: Number(data.total_revenue || 0),
+          revenue_by_field: data.revenue_by_field || [],
+          revenue_by_sport: data.revenue_by_sport || [],
+        })
+      }
+
+      if (fieldsRes.status === 'fulfilled') {
+        const list = Array.isArray(fieldsRes.value) ? fieldsRes.value : fieldsRes.value?.data || []
+        const map = {}
+        list.forEach((f) => {
+          map[f.id] = f.sport?.name || '-'
+        })
+        setFieldsMeta(map)
+      }
+
+      if (bookingsRes.status === 'fulfilled') {
+        const payload = bookingsRes.value?.data || bookingsRes.value
+        setBookingsMeta(Array.isArray(payload) ? payload : payload?.data || [])
+      }
+    }
+
+    loadReport()
+  }, [period])
+
+  const avgPerBooking = useMemo(() => {
+    if (!report.successful_transactions) return 0
+    return Math.round(report.total_revenue / report.successful_transactions)
+  }, [report])
+
+  const revenueRows = useMemo(() => {
+    const totalRev = report.total_revenue || 0
+    return [...report.revenue_by_field]
+      .sort((a, b) => b.revenue - a.revenue)
+      .map((row) => {
+        const relatedBookings = bookingsMeta.filter(
+          (b) => Number(b.field_id) === Number(row.field_id) && b.payment?.status === 'success',
+        )
+        const totalHours = relatedBookings.reduce(
+          (acc, b) => acc + Number(b.duration_hours || 0),
+          0,
+        )
+        const sharePct = totalRev > 0 ? ((row.revenue / totalRev) * 100).toFixed(1).replace('.', ',') : '0,0'
+        return {
+          court: row.field_name,
+          sport: fieldsMeta[row.field_id] || '-',
+          bookings: row.successful_transactions,
+          hours: `${totalHours} jam`,
+          total: formatRupiah(row.revenue),
+          rawRevenue: row.revenue,
+          share: `${sharePct}%`,
+        }
+      })
+  }, [report, fieldsMeta, bookingsMeta])
+
+  const donutLegend = useMemo(() => {
+    const totalRev = report.total_revenue || 0
+    return report.revenue_by_sport.map((item, idx) => {
+      const pct = totalRev > 0 ? Math.round((item.revenue / totalRev) * 100) : 0
+      return {
+        name: item.sport_name,
+        pct: `${pct}%`,
+        color: SPORT_COLORS[idx % SPORT_COLORS.length],
+      }
+    })
+  }, [report])
+
+  const barItems = useMemo(() => {
+    return revenueRows.slice(0, 5).map((row, idx) => ({
+      ...BAR_SLOTS[idx],
+      label: row.court,
+      val: formatShortJuta(row.rawRevenue).replace('Rp', ''),
+    }))
+  }, [revenueRows])
 
   const handleExportCsv = () => {
     const headers = ['Lapangan', 'Jenis Olahraga', 'Jumlah Booking', 'Jam Terpakai', 'Total Pendapatan', 'Kontribusi']
     const lines = [
       headers.join(','),
-      ...REVENUE_ROWS.map((r) =>
+      ...revenueRows.map((r) =>
         [r.court, r.sport, r.bookings, r.hours, `"${r.total}"`, `"${r.share}"`].join(','),
       ),
     ]
@@ -146,7 +190,7 @@ export default function Laporan() {
             role="tablist"
             aria-label="Pilih periode laporan"
           >
-            {Object.keys(PERIOD_DATA).map((tab) => {
+            {PERIODS.map((tab) => {
               const active = period === tab
               return (
                 <button
@@ -166,21 +210,21 @@ export default function Laporan() {
           </div>
         </div>
 
-        <section className="grid grid-cols-3 gap-4 w-full">
+        <section className="grid grid-cols-1 md:grid-cols-3 gap-4 w-full">
           <article className="bg-white border border-[#e5e7eb] shadow-[0px_1px_1.5px_rgba(17,24,39,0.06)] p-[25px] flex flex-col gap-3">
             <div className="flex items-center justify-between w-full">
               <span className="font-medium text-[14px] leading-5 text-[#6b7280]">
                 Total Pendapatan
               </span>
               <span className="bg-[#dcfce7] rounded-full px-[10px] py-1 font-semibold text-[12px] leading-4 tracking-[0.25px] text-[#166534]">
-                {summary.revDelta}
+                {period}
               </span>
             </div>
             <p className="font-bold text-[28px] leading-[36px] tracking-[-0.5px] text-[#111827]">
-              {summary.revenue}
+              {formatRupiah(report.total_revenue)}
             </p>
             <p className="text-[16px] leading-6 text-[#6b7280]">
-              Dibanding periode sebelumnya
+              Akumulasi pembayaran sukses
             </p>
           </article>
 
@@ -190,11 +234,11 @@ export default function Laporan() {
                 Jumlah Booking
               </span>
               <span className="bg-[#fef3c7] rounded-full px-[10px] py-1 font-semibold text-[12px] leading-4 tracking-[0.25px] text-[#92400e]">
-                {summary.bookDelta}
+                Paid
               </span>
             </div>
             <p className="font-bold text-[28px] leading-[36px] tracking-[-0.5px] text-[#111827]">
-              {summary.bookings}
+              {report.successful_transactions}
             </p>
             <p className="text-[16px] leading-6 text-[#6b7280]">
               Total transaksi terkonfirmasi
@@ -209,7 +253,7 @@ export default function Laporan() {
               <img src={iconAvg} alt="" className="size-5" />
             </div>
             <p className="font-bold text-[28px] leading-[36px] tracking-[-0.5px] text-[#111827]">
-              {summary.avg}
+              {formatRupiah(avgPerBooking)}
             </p>
             <p className="text-[16px] leading-6 text-[#6b7280]">
               Nilai transaksi rata-rata
@@ -217,14 +261,14 @@ export default function Laporan() {
           </article>
         </section>
 
-        <section className="grid grid-cols-12 gap-6 w-full">
-          <article className="col-span-7 bg-white border border-[#e5e7eb] shadow-[0px_1px_1.5px_rgba(17,24,39,0.06)] p-[25px] flex flex-col gap-4">
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 w-full">
+          <article className="lg:col-span-7 bg-white border border-[#e5e7eb] shadow-[0px_1px_1.5px_rgba(17,24,39,0.06)] p-[25px] flex flex-col gap-4">
             <div className="flex flex-col gap-[2px]">
               <h2 className="font-semibold text-[18px] leading-[26px] tracking-[-0.15px] text-[#111827]">
                 Pendapatan per Lapangan
               </h2>
               <p className="text-[16px] leading-6 text-[#6b7280]">
-                5 lapangan dengan pendapatan tertinggi
+                Lapangan dengan pendapatan tertinggi pada periode ini
               </p>
             </div>
 
@@ -245,35 +289,35 @@ export default function Laporan() {
                 <img alt="" className="block max-w-none size-full" src={axisLine} />
               </div>
 
-              <span className="absolute left-[4.5%] top-[9.4%] text-[12px] text-[#6b7280]">15 jt</span>
-              <span className="absolute left-[4.8%] top-[27.4%] text-[12px] text-[#6b7280]">11 jt</span>
-              <span className="absolute left-[3.8%] top-[45.4%] text-[12px] text-[#6b7280]">7,5 jt</span>
-              <span className="absolute left-[3.5%] top-[63.4%] text-[12px] text-[#6b7280]">3,8 jt</span>
-              <span className="absolute left-[6.8%] top-[81.4%] text-[12px] text-[#6b7280]">0</span>
-
-              {BAR_ITEMS.map((item) => (
-                <div key={item.label}>
-                  <div className={`absolute ${item.inset}`}>
-                    <img alt="" className="block max-w-none size-full" src={item.img} />
-                  </div>
-                  <span
-                    style={{ top: item.valTop, left: item.valLeft }}
-                    className="absolute font-semibold text-[12px] text-[#111827] whitespace-nowrap"
-                  >
-                    {item.val}
-                  </span>
-                  <span
-                    style={{ left: item.labelLeft }}
-                    className="absolute top-[88.3%] font-medium text-[12px] text-[#111827] whitespace-nowrap"
-                  >
-                    {item.label}
-                  </span>
+              {barItems.length === 0 ? (
+                <div className="absolute inset-0 flex items-center justify-center text-[14px] text-[#6b7280]">
+                  Belum ada transaksi lunas pada periode ini.
                 </div>
-              ))}
+              ) : (
+                barItems.map((item) => (
+                  <div key={item.label}>
+                    <div className={`absolute ${item.inset}`}>
+                      <img alt="" className="block max-w-none size-full" src={item.img} />
+                    </div>
+                    <span
+                      style={{ top: item.valTop, left: item.valLeft }}
+                      className="absolute font-semibold text-[12px] text-[#111827] whitespace-nowrap"
+                    >
+                      {item.val}
+                    </span>
+                    <span
+                      style={{ left: item.labelLeft }}
+                      className="absolute top-[88.3%] font-medium text-[12px] text-[#111827] whitespace-nowrap"
+                    >
+                      {item.label}
+                    </span>
+                  </div>
+                ))
+              )}
             </div>
           </article>
 
-          <article className="col-span-5 bg-white border border-[#e5e7eb] shadow-[0px_1px_1.5px_rgba(17,24,39,0.06)] p-[25px] flex flex-col justify-between gap-6">
+          <article className="lg:col-span-5 bg-white border border-[#e5e7eb] shadow-[0px_1px_1.5px_rgba(17,24,39,0.06)] p-[25px] flex flex-col justify-between gap-6">
             <div className="flex flex-col gap-[2px]">
               <h2 className="font-semibold text-[18px] leading-[26px] tracking-[-0.15px] text-[#111827]">
                 Pendapatan per Jenis Olahraga
@@ -297,25 +341,29 @@ export default function Laporan() {
                     Total
                   </span>
                   <span className="font-semibold text-[18px] leading-[26px] tracking-[-0.15px] text-[#111827]">
-                    {summary.donutTotal}
+                    {formatShortJuta(report.total_revenue)}
                   </span>
                 </div>
               </div>
 
               <div className="flex-1 flex flex-col gap-[10px]">
-                {DONUT_LEGEND.map((item) => (
-                  <div key={item.name} className="flex items-center justify-between w-full">
-                    <div className="flex gap-2 items-center">
-                      <span className={`${item.color} rounded-full size-3 shrink-0`} />
-                      <span className="text-[16px] leading-6 text-[#111827]">
-                        {item.name}
+                {donutLegend.length === 0 ? (
+                  <span className="text-[14px] text-[#6b7280]">Belum ada data kategori.</span>
+                ) : (
+                  donutLegend.map((item) => (
+                    <div key={item.name} className="flex items-center justify-between w-full">
+                      <div className="flex gap-2 items-center">
+                        <span className={`${item.color} rounded-full size-3 shrink-0`} />
+                        <span className="text-[16px] leading-6 text-[#111827]">
+                          {item.name}
+                        </span>
+                      </div>
+                      <span className="font-medium text-[14px] leading-5 text-[#111827]">
+                        {item.pct}
                       </span>
                     </div>
-                    <span className="font-medium text-[14px] leading-5 text-[#111827]">
-                      {item.pct}
-                    </span>
-                  </div>
-                ))}
+                  ))
+                )}
               </div>
             </div>
           </article>
@@ -351,30 +399,38 @@ export default function Laporan() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#e5e7eb]">
-                {REVENUE_ROWS.map((row) => (
-                  <tr key={row.court} className="bg-white">
-                    <td className="px-4 py-[14.5px] font-semibold text-[18px] leading-[26px] tracking-[-0.15px] text-[#111827] whitespace-nowrap">
-                      {row.court}
-                    </td>
-                    <td className="px-4 py-[15.5px] whitespace-nowrap">
-                      <span className="inline-flex bg-[#fef3c7] rounded-full px-3 py-1 font-semibold text-[12px] leading-4 tracking-[0.25px] text-[#92400e]">
-                        {row.sport}
-                      </span>
-                    </td>
-                    <td className="px-4 py-[15.5px] text-[16px] leading-6 text-[#111827] whitespace-nowrap">
-                      {row.bookings}
-                    </td>
-                    <td className="px-4 py-[15.5px] text-[16px] leading-6 text-[#6b7280] whitespace-nowrap">
-                      {row.hours}
-                    </td>
-                    <td className="px-4 py-[15.5px] font-semibold text-[16px] leading-6 text-[#111827] whitespace-nowrap">
-                      {row.total}
-                    </td>
-                    <td className="px-4 py-[17.5px] font-medium text-[14px] leading-5 text-[#111827] text-right whitespace-nowrap">
-                      {row.share}
+                {revenueRows.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="px-4 py-8 text-center text-[16px] text-[#6b7280]">
+                      Belum ada rincian pendapatan pada periode ini.
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  revenueRows.map((row) => (
+                    <tr key={row.court} className="bg-white">
+                      <td className="px-4 py-[14.5px] font-semibold text-[18px] leading-[26px] tracking-[-0.15px] text-[#111827] whitespace-nowrap">
+                        {row.court}
+                      </td>
+                      <td className="px-4 py-[15.5px] whitespace-nowrap">
+                        <span className="inline-flex bg-[#fef3c7] rounded-full px-3 py-1 font-semibold text-[12px] leading-4 tracking-[0.25px] text-[#92400e]">
+                          {row.sport}
+                        </span>
+                      </td>
+                      <td className="px-4 py-[15.5px] text-[16px] leading-6 text-[#111827] whitespace-nowrap">
+                        {row.bookings}
+                      </td>
+                      <td className="px-4 py-[15.5px] text-[16px] leading-6 text-[#6b7280] whitespace-nowrap">
+                        {row.hours}
+                      </td>
+                      <td className="px-4 py-[15.5px] font-semibold text-[16px] leading-6 text-[#111827] whitespace-nowrap">
+                        {row.total}
+                      </td>
+                      <td className="px-4 py-[17.5px] font-medium text-[14px] leading-5 text-[#111827] text-right whitespace-nowrap">
+                        {row.share}
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>

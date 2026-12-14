@@ -1,51 +1,55 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import AdminSidebar from '../components/AdminSidebar'
+import { apiRequest } from '../lib/api'
 import iconPlus from '../assets/JenisOlahraga/icon-plus.svg'
 
-const INITIAL_SPORTS = [
-  {
-    id: 1,
-    name: 'Futsal',
-    desc: 'Lapangan indoor rumput sintetis standar turnamen.',
-    courts: 3,
-  },
-  {
-    id: 2,
-    name: 'Badminton',
-    desc: 'Karpet vinyl standar BWF dengan pencahayaan merata.',
-    courts: 4,
-  },
-  {
-    id: 3,
-    name: 'Tenis Lapangan',
-    desc: 'Hardcourt akrilik outdoor dengan garis lapangan presisi.',
-    courts: 3,
-  },
-  {
-    id: 4,
-    name: 'Padel',
-    desc: 'Lapangan kaca tempered panoramic dengan rumput biru.',
-    courts: 4,
-  },
-  {
-    id: 5,
-    name: 'Basket',
-    desc: 'Lantai kayu maple indoor dengan ring standar FIBA.',
-    courts: 3,
-  },
-]
+function toSlug(name) {
+  return name
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9\s-]/g, '')
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-')
+}
 
 export default function JenisOlahraga() {
-  const [sports, setSports] = useState(INITIAL_SPORTS)
+  const [sports, setSports] = useState([])
+  const [loading, setLoading] = useState(true)
   const [modalOpen, setModalOpen] = useState(false)
   const [editingId, setEditingId] = useState(null)
   const [formName, setFormName] = useState('')
   const [formDesc, setFormDesc] = useState('')
+  const [formError, setFormError] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  async function loadSports() {
+    setLoading(true)
+    try {
+      const res = await apiRequest('/admin/sports')
+      const list = Array.isArray(res) ? res : res?.data || []
+      setSports(
+        list.map((s) => ({
+          id: s.id,
+          name: s.name,
+          slug: s.slug,
+          desc: s.description || '',
+          courts: Number(s.fields_count ?? 0),
+        })),
+      )
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    loadSports()
+  }, [])
 
   const openAddModal = () => {
     setEditingId(null)
     setFormName('')
     setFormDesc('')
+    setFormError('')
     setModalOpen(true)
   }
 
@@ -53,37 +57,78 @@ export default function JenisOlahraga() {
     setEditingId(sport.id)
     setFormName(sport.name)
     setFormDesc(sport.desc)
+    setFormError('')
     setModalOpen(true)
   }
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault()
     const name = formName.trim()
     const desc = formDesc.trim()
     if (!name) return
 
-    if (editingId) {
-      setSports((prev) =>
-        prev.map((s) =>
-          s.id === editingId ? { ...s, name, desc: desc || s.desc } : s,
-        ),
-      )
-    } else {
-      setSports((prev) => [
-        ...prev,
-        {
-          id: Date.now(),
-          name,
-          desc: desc || 'Fasilitas olahraga standar Jaguar Space.',
-          courts: 0,
-        },
-      ])
+    setSaving(true)
+    setFormError('')
+    try {
+      if (editingId) {
+        const res = await apiRequest(`/admin/sports/${editingId}`, {
+          method: 'PUT',
+          body: {
+            name,
+            slug: toSlug(name),
+            description: desc || null,
+          },
+        })
+        const updated = res.data || res
+        setSports((prev) =>
+          prev.map((s) =>
+            s.id === editingId
+              ? {
+                  ...s,
+                  name: updated.name,
+                  slug: updated.slug,
+                  desc: updated.description || '',
+                  courts: Number(updated.fields_count ?? s.courts),
+                }
+              : s,
+          ),
+        )
+      } else {
+        const res = await apiRequest('/admin/sports', {
+          method: 'POST',
+          body: {
+            name,
+            slug: toSlug(name),
+            description: desc || null,
+          },
+        })
+        const created = res.data || res
+        setSports((prev) => [
+          ...prev,
+          {
+            id: created.id,
+            name: created.name,
+            slug: created.slug,
+            desc: created.description || '',
+            courts: 0,
+          },
+        ])
+      }
+      setModalOpen(false)
+    } catch (err) {
+      setFormError(err.message || 'Gagal menyimpan jenis olahraga.')
+    } finally {
+      setSaving(false)
     }
-    setModalOpen(false)
   }
 
-  const handleDelete = (id) => {
-    setSports((prev) => prev.filter((s) => s.id !== id))
+  const handleDelete = async (id) => {
+    try {
+      await apiRequest(`/admin/sports/${id}`, { method: 'DELETE' })
+      setSports((prev) => prev.filter((s) => s.id !== id))
+    } catch (err) {
+      alert(err.message || 'Olahraga tidak dapat dihapus karena masih memiliki lapangan.')
+    }
   }
 
   return (
@@ -131,39 +176,47 @@ export default function JenisOlahraga() {
               </tr>
             </thead>
             <tbody className="divide-y divide-[#e5e7eb]">
-              {sports.map((sport) => (
-                <tr key={sport.id} className="bg-white">
-                  <td className="px-4 py-[27px] font-semibold text-[18px] leading-[26px] tracking-[-0.15px] text-[#111827] whitespace-nowrap">
-                    {sport.name}
-                  </td>
-                  <td className="px-4 py-[28.5px] text-[16px] leading-6 text-[#6b7280]">
-                    {sport.desc}
-                  </td>
-                  <td className="px-4 py-[27.5px] whitespace-nowrap">
-                    <span className="inline-flex bg-[#fef3c7] rounded-full px-3 py-1 font-semibold text-[12px] leading-4 tracking-[0.25px] text-[#92400e]">
-                      {sport.courts} lapangan
-                    </span>
-                  </td>
-                  <td className="px-4 py-[16.5px] text-right whitespace-nowrap">
-                    <div className="flex gap-2 items-center justify-end">
-                      <button
-                        type="button"
-                        onClick={() => openEditModal(sport)}
-                        className="bg-white border border-[#e5e7eb] hover:bg-[#fafaf9] h-[48px] px-4 inline-flex items-center justify-center font-semibold text-[16px] leading-6 text-[#111827] cursor-pointer transition-colors"
-                      >
-                        Ubah
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(sport.id)}
-                        className="bg-[#fee2e2] hover:bg-[#fecaca] h-[48px] px-4 inline-flex items-center justify-center font-semibold text-[16px] leading-6 text-[#991b1b] cursor-pointer transition-colors"
-                      >
-                        Hapus
-                      </button>
-                    </div>
+              {loading ? (
+                <tr>
+                  <td colSpan={4} className="px-4 py-8 text-center text-[16px] text-[#6b7280]">
+                    Memuat jenis olahraga...
                   </td>
                 </tr>
-              ))}
+              ) : (
+                sports.map((sport) => (
+                  <tr key={sport.id} className="bg-white">
+                    <td className="px-4 py-[27px] font-semibold text-[18px] leading-[26px] tracking-[-0.15px] text-[#111827] whitespace-nowrap">
+                      {sport.name}
+                    </td>
+                    <td className="px-4 py-[28.5px] text-[16px] leading-6 text-[#6b7280]">
+                      {sport.desc || '-'}
+                    </td>
+                    <td className="px-4 py-[27.5px] whitespace-nowrap">
+                      <span className="inline-flex bg-[#fef3c7] rounded-full px-3 py-1 font-semibold text-[12px] leading-4 tracking-[0.25px] text-[#92400e]">
+                        {sport.courts} lapangan
+                      </span>
+                    </td>
+                    <td className="px-4 py-[16.5px] text-right whitespace-nowrap">
+                      <div className="flex gap-2 items-center justify-end">
+                        <button
+                          type="button"
+                          onClick={() => openEditModal(sport)}
+                          className="bg-white border border-[#e5e7eb] hover:bg-[#fafaf9] h-[48px] px-4 inline-flex items-center justify-center font-semibold text-[16px] leading-6 text-[#111827] cursor-pointer transition-colors"
+                        >
+                          Ubah
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(sport.id)}
+                          className="bg-[#fee2e2] hover:bg-[#fecaca] h-[48px] px-4 inline-flex items-center justify-center font-semibold text-[16px] leading-6 text-[#991b1b] cursor-pointer transition-colors"
+                        >
+                          Hapus
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </section>
@@ -193,6 +246,12 @@ export default function JenisOlahraga() {
                 Kelola nama dan deskripsi jenis olahraga yang tersedia di Jaguar Space.
               </p>
             </div>
+
+            {formError && (
+              <p className="bg-[#fee2e2] text-[#991b1b] px-4 py-3 text-[14px] rounded-[4px]">
+                {formError}
+              </p>
+            )}
 
             <div className="flex flex-col gap-4">
               <label className="flex flex-col gap-[6px]">
@@ -233,9 +292,10 @@ export default function JenisOlahraga() {
               </button>
               <button
                 type="submit"
-                className="bg-[#f59e0b] hover:bg-[#d97706] rounded-[4px] px-[18px] py-[12px] font-semibold text-[16px] leading-6 text-[#111827] cursor-pointer transition-colors"
+                disabled={saving}
+                className="bg-[#f59e0b] hover:bg-[#d97706] rounded-[4px] px-[18px] py-[12px] font-semibold text-[16px] leading-6 text-[#111827] cursor-pointer transition-colors disabled:opacity-60"
               >
-                Simpan
+                {saving ? 'Menyimpan...' : 'Simpan'}
               </button>
             </div>
           </form>
