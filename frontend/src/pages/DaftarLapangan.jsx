@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import UserNavbar from '../components/UserNavbar'
 import PelangganFooter from '../components/PelangganFooter'
+import { apiRequest } from '../lib/api'
 import iconSearch from '../assets/DaftarLapangan/search.svg'
 import iconCheck from '../assets/DaftarLapangan/check.svg'
 import imgFutsalA1 from '../assets/DaftarLapangan/futsal-a1.png'
@@ -9,51 +10,114 @@ import imgBadmintonB1 from '../assets/DaftarLapangan/badminton-b1.png'
 import imgTenisC1 from '../assets/DaftarLapangan/tenis-c1.png'
 import imgPadelD1 from '../assets/DaftarLapangan/padel-d1.png'
 import imgBasketE1 from '../assets/DaftarLapangan/basket-e1.png'
-import imgFutsalA2 from '../assets/DaftarLapangan/futsal-a2.png'
-import imgBadmintonB2 from '../assets/DaftarLapangan/badminton-b2.png'
-import imgPadelD2 from '../assets/DaftarLapangan/padel-d2.png'
-import imgTenisC2 from '../assets/DaftarLapangan/tenis-c2.png'
 
-const SPORT_OPTIONS = [
-  { key: 'Semua', label: 'Semua', count: 17 },
-  { key: 'Futsal', label: 'Futsal', count: 3 },
-  { key: 'Badminton', label: 'Badminton', count: 4 },
-  { key: 'Tenis Lapangan', label: 'Tenis Lapangan', count: 3 },
-  { key: 'Padel', label: 'Padel', count: 4 },
-  { key: 'Basket', label: 'Basket', count: 3 },
-]
+const FALLBACK_IMAGES = {
+  futsal: imgFutsalA1,
+  badminton: imgBadmintonB1,
+  'bulu tangkis': imgBadmintonB1,
+  tenis: imgTenisC1,
+  'tenis lapangan': imgTenisC1,
+  padel: imgPadelD1,
+  basket: imgBasketE1,
+}
 
-const COURTS = [
-  { id: 1, name: 'Futsal A1', sport: 'Futsal', price: 120000, image: imgFutsalA1 },
-  { id: 2, name: 'Badminton B1', sport: 'Badminton', price: 60000, image: imgBadmintonB1 },
-  { id: 3, name: 'Tenis C1', sport: 'Tenis Lapangan', price: 100000, image: imgTenisC1 },
-  { id: 4, name: 'Padel D1', sport: 'Padel', price: 180000, image: imgPadelD1 },
-  { id: 5, name: 'Basket E1', sport: 'Basket', price: 150000, image: imgBasketE1 },
-  { id: 6, name: 'Futsal A2', sport: 'Futsal', price: 120000, image: imgFutsalA2 },
-  { id: 7, name: 'Badminton B2', sport: 'Badminton', price: 60000, image: imgBadmintonB2 },
-  { id: 8, name: 'Padel D2', sport: 'Padel', price: 180000, image: imgPadelD2 },
-  { id: 9, name: 'Tenis C2', sport: 'Tenis Lapangan', price: 100000, image: imgTenisC2 },
-]
-
-const formatRupiah = (n) => 'Rp' + n.toLocaleString('id-ID')
+const formatRupiah = (n) => 'Rp' + (Number(n) || 0).toLocaleString('id-ID')
 
 export default function DaftarLapangan() {
   const [searchParams] = useSearchParams()
-  const initialSport = SPORT_OPTIONS.some((s) => s.key === searchParams.get('olahraga'))
-    ? searchParams.get('olahraga')
-    : 'Semua'
+  const [courts, setCourts] = useState([])
+  const [sports, setSports] = useState([])
+  const [loading, setLoading] = useState(true)
 
   const [query, setQuery] = useState('')
-  const [selectedSport, setSelectedSport] = useState(initialSport)
-  const [maxPrice, setMaxPrice] = useState(180000)
+  const [selectedSport, setSelectedSport] = useState(searchParams.get('olahraga') || 'Semua')
+  const [maxPrice, setMaxPrice] = useState(250000)
+
+  useEffect(() => {
+    async function loadFields() {
+      try {
+        const [fieldsRes, sportsRes] = await Promise.allSettled([
+          apiRequest('/fields'),
+          apiRequest('/sports'),
+        ])
+
+        if (fieldsRes.status === 'fulfilled') {
+          const rawFields = Array.isArray(fieldsRes.value)
+            ? fieldsRes.value
+            : fieldsRes.value?.data || []
+
+          const mapped = rawFields.map((f) => {
+            const sportName = f.sport?.name || f.sport_name || 'Olahraga'
+            const fallbackImg = FALLBACK_IMAGES[sportName.toLowerCase()] || imgFutsalA1
+            return {
+              id: f.id,
+              name: f.name,
+              sport: sportName,
+              price: Number(f.price_per_hour ?? f.price ?? 0),
+              description: f.description || '',
+              image: f.image_url || f.image || fallbackImg,
+            }
+          })
+          setCourts(mapped)
+
+          if (mapped.length > 0) {
+            const highest = Math.max(...mapped.map((c) => c.price))
+            setMaxPrice(highest)
+          }
+        }
+
+        if (sportsRes.status === 'fulfilled') {
+          const rawSports = Array.isArray(sportsRes.value)
+            ? sportsRes.value
+            : sportsRes.value?.data || []
+          setSports(rawSports)
+        }
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    loadFields()
+  }, [])
+
+  const priceBounds = useMemo(() => {
+    if (courts.length === 0) return { min: 50000, max: 250000 }
+    const prices = courts.map((c) => c.price)
+    return {
+      min: Math.min(...prices),
+      max: Math.max(...prices),
+    }
+  }, [courts])
+
+  const sportOptions = useMemo(() => {
+    const base = [{ key: 'Semua', label: 'Semua', count: courts.length }]
+    if (sports.length > 0) {
+      return [
+        ...base,
+        ...sports.map((s) => ({
+          key: s.name,
+          label: s.name,
+          count: s.fields_count ?? courts.filter((c) => c.sport === s.name).length,
+        })),
+      ]
+    }
+    const grouped = {}
+    courts.forEach((c) => {
+      grouped[c.sport] = (grouped[c.sport] || 0) + 1
+    })
+    return [
+      ...base,
+      ...Object.entries(grouped).map(([name, count]) => ({ key: name, label: name, count })),
+    ]
+  }, [courts, sports])
 
   const handleReset = () => {
     setQuery('')
     setSelectedSport('Semua')
-    setMaxPrice(180000)
+    setMaxPrice(priceBounds.max)
   }
 
-  const filtered = COURTS.filter((court) => {
+  const filtered = courts.filter((court) => {
     const matchSport = selectedSport === 'Semua' || court.sport === selectedSport
     const matchPrice = court.price <= maxPrice
     const q = query.trim().toLowerCase()
@@ -64,14 +128,15 @@ export default function DaftarLapangan() {
     return matchSport && matchPrice && matchQuery
   })
 
-  const sliderPercent = ((maxPrice - 60000) / (180000 - 60000)) * 100
+  const rangeSpan = Math.max(1, priceBounds.max - priceBounds.min)
+  const sliderPercent = Math.min(100, Math.max(0, ((maxPrice - priceBounds.min) / rangeSpan) * 100))
 
   return (
     <div className="min-h-screen bg-[#fafaf9] flex flex-col justify-between">
       <UserNavbar active="lapangan" />
 
-      <main className="w-full px-[120px] flex-1">
-        <div className="max-w-[1200px] mx-auto w-full px-6 py-[48px] flex flex-col gap-8">
+      <main className="w-full px-6 lg:px-[120px] flex-1">
+        <div className="max-w-[1200px] mx-auto w-full py-[48px] flex flex-col gap-8">
           <div className="flex flex-wrap items-end justify-between gap-4 w-full">
             <div className="flex flex-col gap-2">
               <h1 className="font-bold text-[36px] leading-[44px] tracking-[-0.75px] text-[#111827]">
@@ -89,8 +154,8 @@ export default function DaftarLapangan() {
             </div>
           </div>
 
-          <div className="flex gap-8 items-start w-full">
-            <aside className="bg-white border border-[#e5e7eb] shadow-[0px_1px_1.5px_rgba(17,24,39,0.06),0px_1px_1px_rgba(17,24,39,0.04)] flex flex-col gap-6 p-[25px] shrink-0 w-[280px]">
+          <div className="flex flex-col lg:flex-row gap-8 items-start w-full">
+            <aside className="bg-white border border-[#e5e7eb] shadow-[0px_1px_1.5px_rgba(17,24,39,0.06),0px_1px_1px_rgba(17,24,39,0.04)] flex flex-col gap-6 p-[25px] shrink-0 w-full lg:w-[280px]">
               <div className="border-b border-[#e5e7eb] pb-[13px] flex items-center justify-between w-full">
                 <h2 className="font-semibold text-[18px] leading-[26px] tracking-[-0.15px] text-[#111827]">
                   Filter
@@ -129,7 +194,7 @@ export default function DaftarLapangan() {
                   Jenis Olahraga
                 </legend>
                 <div className="flex flex-col gap-2 w-full">
-                  {SPORT_OPTIONS.map((opt) => {
+                  {sportOptions.map((opt) => {
                     const active = selectedSport === opt.key
                     return (
                       <button
@@ -193,8 +258,8 @@ export default function DaftarLapangan() {
                   <input
                     id="max-price"
                     type="range"
-                    min={60000}
-                    max={180000}
+                    min={priceBounds.min}
+                    max={priceBounds.max}
                     step={10000}
                     value={maxPrice}
                     onChange={(e) => setMaxPrice(Number(e.target.value))}
@@ -203,14 +268,18 @@ export default function DaftarLapangan() {
                 </div>
 
                 <div className="flex items-center justify-between font-medium text-[14px] leading-5 text-[#6b7280]">
-                  <span>Rp60.000</span>
-                  <span>Rp180.000</span>
+                  <span>{formatRupiah(priceBounds.min)}</span>
+                  <span>{formatRupiah(priceBounds.max)}</span>
                 </div>
               </div>
             </aside>
 
             <section className="flex-1 min-w-0">
-              {filtered.length === 0 ? (
+              {loading ? (
+                <div className="bg-white border border-[#e5e7eb] p-12 text-center text-[#6b7280]">
+                  Memuat daftar lapangan...
+                </div>
+              ) : filtered.length === 0 ? (
                 <div className="bg-white border border-[#e5e7eb] p-12 text-center flex flex-col items-center gap-3">
                   <p className="font-semibold text-[18px] text-[#111827]">
                     Tidak ada lapangan yang sesuai
@@ -227,7 +296,7 @@ export default function DaftarLapangan() {
                   </button>
                 </div>
               ) : (
-                <div className="grid grid-cols-3 gap-6 w-full">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 w-full">
                   {filtered.map((court) => (
                     <article
                       key={court.id}

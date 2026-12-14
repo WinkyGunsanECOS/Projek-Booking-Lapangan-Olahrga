@@ -1,128 +1,105 @@
 import { useEffect, useRef, useState } from 'react'
 import AdminSidebar from '../components/AdminSidebar'
 import ToastSimpan from '../components/ToastSimpan'
+import { apiRequest } from '../lib/api'
 import iconChevron from '../assets/KelolaBooking/chevron.svg'
 import iconSearch from '../assets/KelolaBooking/search.svg'
 import iconClose from '../assets/KelolaBooking/close.svg'
-import {
-  applyCancellations,
-  cancelById,
-  loadCancelledIds,
-  saveCancelledId,
-} from '../lib/bookingStore'
 
-const INITIAL_BOOKINGS = [
-  {
-    id: 'BK-20261204-001',
-    pelanggan: 'Udin Serudin',
-    phone: '0812-3456-7890',
-    lapangan: 'Futsal A1',
-    sport: 'Futsal',
-    tanggal: '04 Des 2026',
-    isoDate: '2026-12-04',
-    jam: '19.00–21.00',
-    duration: '2 jam',
-    total: 'Rp240.000',
-    status: 'Terkonfirmasi',
-    method: 'QRIS (GoPay)',
-    payStatus: 'Paid',
-    refCode: 'PAY-QRIS-992841',
-    paidAt: '02 Des 2026, 14:22 WIB',
-  },
-  {
-    id: 'BK-20261204-004',
-    pelanggan: 'Rina Marlina',
-    phone: '0813-9988-7766',
-    lapangan: 'Padel D1',
-    sport: 'Padel',
-    tanggal: '04 Des 2026',
-    isoDate: '2026-12-04',
-    jam: '17.00–18.00',
-    duration: '1 jam',
-    total: 'Rp180.000',
-    status: 'Menunggu',
-    method: 'Transfer Bank (BCA VA)',
-    payStatus: 'Pending',
-    refCode: 'PAY-VA-441209',
-    paidAt: 'Menunggu pembayaran',
-  },
-  {
-    id: 'BK-20261205-002',
-    pelanggan: 'Budi Santoso',
-    phone: '0856-1122-3344',
-    lapangan: 'Badminton B1',
-    sport: 'Badminton',
-    tanggal: '05 Des 2026',
-    isoDate: '2026-12-05',
-    jam: '09.00–11.00',
-    duration: '2 jam',
-    total: 'Rp120.000',
-    status: 'Menunggu',
-    method: 'E-Wallet (DANA)',
-    payStatus: 'Pending',
-    refCode: 'PAY-DANA-883102',
-    paidAt: 'Menunggu pembayaran',
-  },
-  {
-    id: 'BK-20261202-009',
-    pelanggan: 'Dimas Pratama',
-    phone: '0821-7766-5544',
-    lapangan: 'Basket E1',
-    sport: 'Basket',
-    tanggal: '02 Des 2026',
-    isoDate: '2026-12-02',
-    jam: '20.00–22.00',
-    duration: '2 jam',
-    total: 'Rp300.000',
-    status: 'Selesai',
-    method: 'QRIS (OVO)',
-    payStatus: 'Paid',
-    refCode: 'PAY-QRIS-771204',
-    paidAt: '01 Des 2026, 18:10 WIB',
-  },
-  {
-    id: 'BK-20261201-012',
-    pelanggan: 'Siti Rahma',
-    phone: '0819-4455-6677',
-    lapangan: 'Tenis C1',
-    sport: 'Tenis Lapangan',
-    tanggal: '01 Des 2026',
-    isoDate: '2026-12-01',
-    jam: '08.00–09.00',
-    duration: '1 jam',
-    total: 'Rp100.000',
-    status: 'Dibatalkan',
-    method: 'Tunai (Loket)',
-    payStatus: 'Cancelled',
-    refCode: 'PAY-CASH-110924',
-    paidAt: '-',
-  },
-]
-
-const STATUS_BADGE = {
-  Terkonfirmasi: 'bg-[#dcfce7] text-[#166534]',
-  Menunggu: 'bg-[#fef3c7] text-[#92400e]',
-  Selesai: 'bg-[#dbeafe] text-[#1e40af]',
-  Dibatalkan: 'bg-[#fee2e2] text-[#991b1b]',
+const STATUS_MAP = {
+  confirmed: { label: 'Terkonfirmasi', cls: 'bg-[#dcfce7] text-[#166534]' },
+  pending: { label: 'Menunggu', cls: 'bg-[#fef3c7] text-[#92400e]' },
+  completed: { label: 'Selesai', cls: 'bg-[#dbeafe] text-[#1e40af]' },
+  cancelled: { label: 'Dibatalkan', cls: 'bg-[#fee2e2] text-[#991b1b]' },
+  expired: { label: 'Kedaluwarsa', cls: 'bg-[#f3f4f6] text-[#4b5563]' },
 }
 
-const COURTS = ['Semua Lapangan', 'Futsal A1', 'Padel D1', 'Badminton B1', 'Basket E1', 'Tenis C1']
-const STATUSES = ['Semua Status', 'Terkonfirmasi', 'Menunggu', 'Selesai', 'Dibatalkan']
+const PAY_STATUS_MAP = {
+  success: { label: 'Paid', cls: 'bg-[#dcfce7] text-[#166534]' },
+  pending: { label: 'Pending', cls: 'bg-[#fef3c7] text-[#92400e]' },
+  failed: { label: 'Failed', cls: 'bg-[#fee2e2] text-[#991b1b]' },
+}
 
-const canCancelBooking = (b) => b.status === 'Menunggu' || b.status === 'Terkonfirmasi'
-const toCancelled = (b) => ({ ...b, status: 'Dibatalkan', payStatus: 'Cancelled' })
+const STATUSES = ['Semua Status', 'Terkonfirmasi', 'Menunggu', 'Selesai', 'Dibatalkan', 'Kedaluwarsa']
 
-// "Fetch" daftar dari sumber data (dasar + pembatalan yang sudah tersimpan).
-const fetchBookings = () => applyCancellations(INITIAL_BOOKINGS, loadCancelledIds(), toCancelled)
+const formatRupiah = (n) => 'Rp' + (Number(n) || 0).toLocaleString('id-ID')
+const padTime = (t) => (t ? String(t).slice(0, 5).replace(':', '.') : '00.00')
+
+function formatDisplayDate(iso) {
+  if (!iso) return '-'
+  const clean = String(iso).slice(0, 10)
+  const d = new Date(`${clean}T00:00:00`)
+  if (Number.isNaN(d.getTime())) return clean
+  return d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })
+}
+
+function formatDateTime(ts) {
+  if (!ts) return '-'
+  const d = new Date(ts)
+  if (Number.isNaN(d.getTime())) return String(ts)
+  return (
+    d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }) +
+    ', ' +
+    d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace(':', '.') +
+    ' WIB'
+  )
+}
+
+function hasBookingEnded(isoDate, endTime) {
+  if (!isoDate || !endTime) return false
+  const cleanDate = String(isoDate).slice(0, 10)
+  const cleanTime = String(endTime).slice(0, 5)
+  const end = new Date(`${cleanDate}T${cleanTime}:00`)
+  return !Number.isNaN(end.getTime()) && end.getTime() <= Date.now()
+}
+
+function normalizeBooking(b) {
+  const statusInfo = STATUS_MAP[b.status] || {
+    label: b.status,
+    cls: 'bg-[#f3f4f6] text-[#4b5563]',
+  }
+  const payRaw = b.payment?.status || (b.status === 'cancelled' ? 'failed' : 'pending')
+  const payInfo = PAY_STATUS_MAP[payRaw] || {
+    label: payRaw,
+    cls: 'bg-[#f3f4f6] text-[#4b5563]',
+  }
+  const isoDate = String(b.booking_date || '').slice(0, 10)
+
+  return {
+    id: b.id,
+    code: b.booking_code,
+    rawStatus: b.status,
+    status: statusInfo.label,
+    statusCls: statusInfo.cls,
+    pelanggan: b.user?.name || '-',
+    email: b.user?.email || '-',
+    lapangan: b.field?.name || '-',
+    sport: b.field?.sport?.name || '-',
+    tanggal: formatDisplayDate(isoDate),
+    isoDate,
+    jam: `${padTime(b.start_time)}–${padTime(b.end_time)}`,
+    endTime: b.end_time,
+    duration: `${b.duration_hours || 1} jam`,
+    total: formatRupiah(b.total_price),
+    method: b.payment?.payment_method || '-',
+    payStatus: payInfo.label,
+    payStatusCls: payInfo.cls,
+    refCode: b.payment?.reference_code || '-',
+    paidAt: b.payment?.paid_at ? formatDateTime(b.payment.paid_at) : 'Belum dibayar',
+  }
+}
 
 export default function KelolaBooking() {
-  const [bookings, setBookings] = useState(fetchBookings)
-  const [startDate, setStartDate] = useState('2026-12-01')
-  const [endDate, setEndDate] = useState('2026-12-10')
+  const [bookings, setBookings] = useState([])
+  const [courts, setCourts] = useState(['Semua Lapangan'])
+  const [startDate, setStartDate] = useState('')
+  const [endDate, setEndDate] = useState('')
   const [courtFilter, setCourtFilter] = useState('Semua Lapangan')
   const [statusFilter, setStatusFilter] = useState('Semua Status')
   const [search, setSearch] = useState('')
   const [selectedId, setSelectedId] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [updating, setUpdating] = useState(false)
 
   const [toastVisible, setToastVisible] = useState(false)
   const [toastMsg, setToastMsg] = useState('Perubahan tersimpan')
@@ -141,25 +118,48 @@ export default function KelolaBooking() {
     timerRef.current = setTimeout(() => setToastVisible(false), 2500)
   }
 
-  const handleConfirm = (id) => {
-    // Hanya booking Menunggu yang bisa dikonfirmasi (Dibatalkan tidak bisa "hidup" lagi).
-    setBookings((prev) =>
-      prev.map((b) =>
-        b.id === id && b.status === 'Menunggu'
-          ? { ...b, status: 'Terkonfirmasi', payStatus: 'Paid', paidAt: '03 Des 2026, 23:25 WIB' }
-          : b,
-      ),
-    )
-    showToast('Perubahan tersimpan')
+  async function loadData() {
+    setLoading(true)
+    try {
+      const [bookingsRes, fieldsRes] = await Promise.all([
+        apiRequest('/admin/bookings?per_page=100'),
+        apiRequest('/admin/fields'),
+      ])
+      const payload = bookingsRes?.data || bookingsRes
+      const rows = Array.isArray(payload) ? payload : payload?.data || []
+      setBookings(rows.map(normalizeBooking))
+
+      const fieldList = Array.isArray(fieldsRes) ? fieldsRes : fieldsRes?.data || []
+      setCourts(['Semua Lapangan', ...fieldList.map((f) => f.name)])
+    } finally {
+      setLoading(false)
+    }
   }
 
-  const handleCancel = (id) => {
-    const { changed } = cancelById(bookings, id, canCancelBooking, toCancelled)
-    setSelectedId(null) // reset panel detail setelah aksi selesai
-    if (!changed) return
-    saveCancelledId(id) // simpan agar tidak hilang saat halaman dibuka ulang
-    setBookings(fetchBookings()) // refetch dari sumber data
-    showToast('Perubahan tersimpan')
+  useEffect(() => {
+    loadData()
+  }, [])
+
+  const handleUpdateStatus = async (bookingId, targetStatus) => {
+    if (updating) return
+    setUpdating(true)
+    try {
+      const res = await apiRequest(`/admin/bookings/${bookingId}/status`, {
+        method: 'PATCH',
+        body: { status: targetStatus },
+      })
+      const updated = normalizeBooking(res.data || res)
+      setBookings((prev) => prev.map((b) => (b.id === bookingId ? updated : b)))
+      showToast(
+        targetStatus === 'completed'
+          ? 'Booking ditandai selesai'
+          : 'Booking berhasil dibatalkan',
+      )
+    } catch (err) {
+      showToast(err.message || 'Transisi status tidak diperbolehkan')
+    } finally {
+      setUpdating(false)
+    }
   }
 
   const filtered = bookings.filter((b) => {
@@ -168,7 +168,7 @@ export default function KelolaBooking() {
     if (courtFilter !== 'Semua Lapangan' && b.lapangan !== courtFilter) return false
     if (statusFilter !== 'Semua Status' && b.status !== statusFilter) return false
     const q = search.trim().toLowerCase()
-    if (q && !b.id.toLowerCase().includes(q) && !b.pelanggan.toLowerCase().includes(q)) {
+    if (q && !b.code.toLowerCase().includes(q) && !b.pelanggan.toLowerCase().includes(q)) {
       return false
     }
     return true
@@ -186,12 +186,12 @@ export default function KelolaBooking() {
             Kelola Booking
           </h1>
           <p className="text-[16px] leading-6 text-[#6b7280]">
-            Pantau transaksi booking lapangan, konfirmasi pembayaran, dan periksa rincian pesanan.
+            Pantau transaksi booking lapangan, selesaikan jadwal, dan periksa rincian pesanan.
           </p>
         </div>
 
         <section className="bg-white border border-[#e5e7eb] shadow-[0px_1px_1.5px_rgba(17,24,39,0.06)] p-[17px] w-full">
-          <div className="grid grid-cols-5 gap-3 items-end w-full">
+          <div className="grid grid-cols-1 md:grid-cols-5 gap-3 items-end w-full">
             <label className="flex flex-col gap-[6px]">
               <span className="font-semibold text-[12px] leading-4 tracking-[0.25px] text-[#6b7280]">
                 Dari Tanggal
@@ -226,7 +226,7 @@ export default function KelolaBooking() {
                   onChange={(e) => setCourtFilter(e.target.value)}
                   className="appearance-none bg-white border border-[#e5e7eb] h-[48px] w-full pl-[13px] pr-10 text-[16px] text-[#111827] focus:outline-none focus:border-[#f59e0b] cursor-pointer"
                 >
-                  {COURTS.map((c) => (
+                  {courts.map((c) => (
                     <option key={c} value={c}>
                       {c}
                     </option>
@@ -301,7 +301,13 @@ export default function KelolaBooking() {
               </tr>
             </thead>
             <tbody className="divide-y divide-[#e5e7eb]">
-              {filtered.length === 0 ? (
+              {loading ? (
+                <tr>
+                  <td colSpan={8} className="px-4 py-10 text-center text-[16px] text-[#6b7280]">
+                    Memuat data booking...
+                  </td>
+                </tr>
+              ) : filtered.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="px-4 py-10 text-center text-[16px] text-[#6b7280]">
                     Tidak ada booking yang sesuai dengan filter.
@@ -309,9 +315,9 @@ export default function KelolaBooking() {
                 </tr>
               ) : (
                 filtered.map((row) => {
-                  const canConfirm = row.status === 'Menunggu'
-                  const canCancel = canCancelBooking(row)
-                  const isCancelled = row.status === 'Dibatalkan'
+                  const canComplete =
+                    row.rawStatus === 'confirmed' && hasBookingEnded(row.isoDate, row.endTime)
+                  const canCancel = row.rawStatus === 'pending'
 
                   return (
                     <tr
@@ -322,7 +328,7 @@ export default function KelolaBooking() {
                       }`}
                     >
                       <td className="px-3 py-[22.5px] font-semibold text-[16px] leading-6 text-[#111827] whitespace-nowrap">
-                        {row.id}
+                        {row.code}
                       </td>
                       <td className="px-3 py-[22.5px] text-[16px] leading-6 text-[#111827] whitespace-nowrap">
                         {row.pelanggan}
@@ -341,9 +347,7 @@ export default function KelolaBooking() {
                       </td>
                       <td className="px-3 py-[21.5px] whitespace-nowrap">
                         <span
-                          className={`inline-flex items-center px-3 py-1 rounded-full font-semibold text-[12px] leading-4 tracking-[0.25px] ${
-                            STATUS_BADGE[row.status]
-                          }`}
+                          className={`inline-flex items-center px-3 py-1 rounded-full font-semibold text-[12px] leading-4 tracking-[0.25px] ${row.statusCls}`}
                         >
                           {row.status}
                         </span>
@@ -352,34 +356,32 @@ export default function KelolaBooking() {
                         className="px-3 py-[14.5px] text-right whitespace-nowrap"
                         onClick={(e) => e.stopPropagation()}
                       >
-                        {!isCancelled && (
                         <div className="flex gap-2 items-center justify-end">
                           <button
                             type="button"
-                            disabled={!canConfirm}
-                            onClick={() => handleConfirm(row.id)}
+                            disabled={!canComplete || updating}
+                            onClick={() => handleUpdateStatus(row.id, 'completed')}
                             className={`h-[40px] px-3 font-medium text-[14px] leading-5 transition-colors ${
-                              canConfirm
+                              canComplete
                                 ? 'bg-[#f59e0b] hover:bg-[#d97706] text-[#111827] cursor-pointer'
-                                : 'bg-[#f3f4f6] text-[#4b5563] cursor-not-allowed'
+                                : 'bg-[#f3f4f6] text-[#9ca3af] cursor-not-allowed'
                             }`}
                           >
-                            Konfirmasi
+                            Selesaikan
                           </button>
                           <button
                             type="button"
-                            disabled={!canCancel}
-                            onClick={() => handleCancel(row.id)}
+                            disabled={!canCancel || updating}
+                            onClick={() => handleUpdateStatus(row.id, 'cancelled')}
                             className={`h-[40px] px-3 font-medium text-[14px] leading-5 transition-colors ${
                               canCancel
                                 ? 'bg-[#fee2e2] hover:bg-[#fecaca] text-[#991b1b] cursor-pointer'
-                                : 'bg-[#f3f4f6] text-[#4b5563] cursor-not-allowed'
+                                : 'bg-[#f3f4f6] text-[#9ca3af] cursor-not-allowed'
                             }`}
                           >
                             Batalkan
                           </button>
                         </div>
-                        )}
                       </td>
                     </tr>
                   )
@@ -412,12 +414,10 @@ export default function KelolaBooking() {
                     id="drawer-detail-title"
                     className="font-semibold text-[18px] leading-[26px] tracking-[-0.15px] text-[#111827]"
                   >
-                    {selectedBooking.id}
+                    {selectedBooking.code}
                   </h2>
                   <span
-                    className={`inline-flex items-center px-3 py-1 rounded-full font-semibold text-[12px] leading-4 tracking-[0.25px] ${
-                      STATUS_BADGE[selectedBooking.status]
-                    }`}
+                    className={`inline-flex items-center px-3 py-1 rounded-full font-semibold text-[12px] leading-4 tracking-[0.25px] ${selectedBooking.statusCls}`}
                   >
                     {selectedBooking.status}
                   </span>
@@ -446,8 +446,8 @@ export default function KelolaBooking() {
                     </span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-[16px] text-[#6b7280]">No. Telepon</span>
-                    <span className="text-[16px] text-[#111827]">{selectedBooking.phone}</span>
+                    <span className="text-[16px] text-[#6b7280]">Email</span>
+                    <span className="text-[16px] text-[#111827]">{selectedBooking.email}</span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-[16px] text-[#6b7280]">Lapangan</span>
@@ -496,13 +496,7 @@ export default function KelolaBooking() {
                   <div className="flex items-center justify-between">
                     <span className="text-[16px] text-[#6b7280]">Status</span>
                     <span
-                      className={`inline-flex items-center px-3 py-1 rounded-full font-semibold text-[12px] leading-4 tracking-[0.25px] ${
-                        selectedBooking.payStatus === 'Paid'
-                          ? 'bg-[#dcfce7] text-[#166534]'
-                          : selectedBooking.payStatus === 'Cancelled'
-                            ? 'bg-[#fee2e2] text-[#991b1b]'
-                            : 'bg-[#fef3c7] text-[#92400e]'
-                      }`}
+                      className={`inline-flex items-center px-3 py-1 rounded-full font-semibold text-[12px] leading-4 tracking-[0.25px] ${selectedBooking.payStatusCls}`}
                     >
                       {selectedBooking.payStatus}
                     </span>
@@ -521,38 +515,38 @@ export default function KelolaBooking() {
               </section>
             </div>
 
-            {selectedBooking.status !== 'Dibatalkan' && (
             <div className="border-t border-[#e5e7eb] px-6 py-4 flex gap-3">
               <button
                 type="button"
-                disabled={
-                  selectedBooking.status !== 'Menunggu' &&
-                  selectedBooking.status !== 'Terkonfirmasi'
-                }
-                onClick={() => handleCancel(selectedBooking.id)}
+                disabled={selectedBooking.rawStatus !== 'pending' || updating}
+                onClick={() => handleUpdateStatus(selectedBooking.id, 'cancelled')}
                 className={`flex-1 h-[48px] px-4 font-semibold text-[16px] transition-colors ${
-                  selectedBooking.status === 'Menunggu' ||
-                  selectedBooking.status === 'Terkonfirmasi'
+                  selectedBooking.rawStatus === 'pending'
                     ? 'bg-[#fee2e2] hover:bg-[#fecaca] text-[#991b1b] cursor-pointer'
-                    : 'bg-[#f3f4f6] text-[#4b5563] cursor-not-allowed'
+                    : 'bg-[#f3f4f6] text-[#9ca3af] cursor-not-allowed'
                 }`}
               >
                 Batalkan
               </button>
               <button
                 type="button"
-                disabled={selectedBooking.status !== 'Menunggu'}
-                onClick={() => handleConfirm(selectedBooking.id)}
+                disabled={
+                  !(
+                    selectedBooking.rawStatus === 'confirmed' &&
+                    hasBookingEnded(selectedBooking.isoDate, selectedBooking.endTime)
+                  ) || updating
+                }
+                onClick={() => handleUpdateStatus(selectedBooking.id, 'completed')}
                 className={`flex-1 h-[48px] px-4 font-semibold text-[16px] transition-colors ${
-                  selectedBooking.status === 'Menunggu'
+                  selectedBooking.rawStatus === 'confirmed' &&
+                  hasBookingEnded(selectedBooking.isoDate, selectedBooking.endTime)
                     ? 'bg-[#f59e0b] hover:bg-[#d97706] text-[#111827] cursor-pointer'
-                    : 'bg-[#f3f4f6] text-[#4b5563] cursor-not-allowed'
+                    : 'bg-[#f3f4f6] text-[#9ca3af] cursor-not-allowed'
                 }`}
               >
-                Konfirmasi
+                Selesaikan
               </button>
             </div>
-            )}
           </aside>
         </div>
       )}

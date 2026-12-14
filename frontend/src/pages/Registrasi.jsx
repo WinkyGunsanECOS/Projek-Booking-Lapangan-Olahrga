@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import AuthAsideJaguar from '../components/AuthAsideJaguar';
+import { apiRequest } from '../lib/api';
 import imgLogo from '../assets/Registrasi/logo.png';
 import imgEye from '../assets/Registrasi/eye.svg';
 import imgAlert from '../assets/Registrasi/alert.svg';
@@ -18,6 +19,7 @@ function PasswordField({ id, label, value, onChange, error }) {
           type={show ? 'text' : 'password'}
           value={value}
           onChange={onChange}
+          required
           className={`${inputBase} ${
             error ? 'border-2 border-[#991b1b] pl-[18px] pr-[50px]' : 'border border-[#e5e7eb] pl-[17px] pr-[49px] focus:border-[#f59e0b]'
           }`}
@@ -38,7 +40,7 @@ function PasswordField({ id, label, value, onChange, error }) {
           <span className="relative shrink-0 size-[18px]">
             <img alt="" className="absolute block inset-0 max-w-none size-full" src={imgAlert} />
           </span>
-          <p className="font-medium text-[#991b1b] text-[14px] leading-[20px] whitespace-nowrap">{error}</p>
+          <p className="font-medium text-[#991b1b] text-[14px] leading-[20px]">{error}</p>
         </div>
       )}
     </div>
@@ -52,15 +54,35 @@ export default function Registrasi() {
   const [password, setPassword] = useState('');
   const [konfirmasi, setKonfirmasi] = useState('');
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (konfirmasi !== password) {
       setError('Konfirmasi kata sandi tidak cocok.');
       return;
     }
+
     setError('');
-    navigate('/login');
+    setLoading(true);
+
+    try {
+      await apiRequest('/register', {
+        method: 'POST',
+        body: {
+          name: nama.trim(),
+          email: email.trim(),
+          password,
+          password_confirmation: konfirmasi,
+        },
+      });
+
+      navigate('/login');
+    } catch (err) {
+      setError(err.message || 'Gagal mendaftar. Periksa kembali data Anda.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const textInput = 'bg-white border border-[#e5e7eb] h-[48px] px-[17px] py-[14px] w-full text-[16px] text-[#111827] outline-none focus:border-[#f59e0b]';
@@ -89,9 +111,10 @@ export default function Registrasi() {
               <div className="flex flex-col h-[56px] items-start pt-[8px] w-full">
                 <button
                   type="submit"
-                  className="bg-[#f59e0b] cursor-pointer flex h-[48px] items-center justify-center px-[24px] w-full font-semibold text-[#111827] text-[16px] leading-[24px]"
+                  disabled={loading}
+                  className="bg-[#f59e0b] cursor-pointer flex h-[48px] items-center justify-center px-[24px] w-full font-semibold text-[#111827] text-[16px] leading-[24px] disabled:opacity-60"
                 >
-                  Daftar
+                  {loading ? 'Memproses...' : 'Daftar'}
                 </button>
               </div>
             </form>
