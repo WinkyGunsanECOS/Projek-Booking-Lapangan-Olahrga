@@ -1,85 +1,57 @@
-# Projek Booking Lapangan Olahraga
+# Projek Booking Lapangan Olahraga (Jaguar Space)
 
-Aplikasi web pemesanan (*booking*) dan manajemen jadwal lapangan olahraga berbasis tim menggunakan **Laravel** dan **PostgreSQL**.
+Aplikasi web pemesanan (*booking*) dan manajemen jadwal lapangan olahraga berbasis tim menggunakan **Laravel**, **React (Vite)**, **PostgreSQL**, dan **Nginx** yang dikemas dalam kontainer **Docker**.
+
+## Arsitektur Layanan (Docker)
+
+- **`frontend` (Nginx + React Build):** Menyajikan antarmuka pengguna dan meneruskan permintaan `/api` ke kontainer backend melalui port `8080`.
+- **`backend` (Laravel API):** Menangani autentikasi, manajemen lapangan, jadwal, pemesanan anti-bentrok (*double booking*), dan laporan pendapatan di jaringan internal port `8000`.
+- **`db` (PostgreSQL 16):** Penyimpanan data relasional di jaringan internal port `5432` (tidak diekspos ke publik/host).
+
+## Struktur Direktori
+
+    Projek-Booking-Lapangan-Olahrga/
+    ├── backend/                # API Laravel & konfigurasi database
+    │   ├── app/
+    │   ├── database/
+    │   ├── routes/
+    │   ├── .env.example
+    │   ├── .dockerignore
+    │   └── Dockerfile
+    ├── frontend/               # Aplikasi React (Vite) & konfigurasi Nginx
+    │   ├── src/
+    │   ├── nginx.conf
+    │   ├── .dockerignore
+    │   └── Dockerfile
+    ├── docs/                   # Dokumentasi teknis, ERD, API spec, & catatan testing
+    ├── docker-compose.yml      # Orkestrasi kontainer (frontend, backend, db)
+    └── README.md
 
 ## Prasyarat (Prerequisites)
 
 Pastikan perangkat sudah terinstal:
 - **Git**
-- **Docker Desktop** (untuk menjalankan database PostgreSQL secara lokal)
-- **PHP** (v8.2 atau terbaru)
-- **Composer** (Dependency Manager untuk PHP)
-- **Node.js & NPM** *(opsional, jika menggunakan Vite/Tailwind untuk aset frontend)*
+- **Docker Desktop** (untuk menjalankan seluruh layanan `frontend`, `backend`, dan `db` dalam kontainer)
+- **PHP** (v8.2 atau terbaru) *(opsional, jika ingin menjalankan backend secara manual di luar Docker)*
+- **Composer** *(opsional, Dependency Manager untuk PHP)*
+- **Node.js & NPM** *(opsional, jika ingin menjalankan server pengembangan frontend Vite secara manual)*
 
-## Panduan Instalasi Lokal
+## Panduan Instalasi Lokal (Docker Full-Stack)
 
 1. **Clone repositori dan pindah ke branch `dev`**
    ```bash
-   git clone [https://github.com/WinkyGunsanECOS/Projek-Booking-Lapangan-Olahrga.git](https://github.com/WinkyGunsanECOS/Projek-Booking-Lapangan-Olahrga.git)
+   git clone https://github.com/WinkyGunsanECOS/Projek-Booking-Lapangan-Olahrga.git
    cd Projek-Booking-Lapangan-Olahrga
    git checkout dev
-   ```
-
-2. **Install Dependensi Laravel**
-   ```bash
-   composer install
-   ```
-
-3. **Konfigurasi Environment Variable**
-   Salin file `.env.example` menjadi `.env`, lalu buat *application key* Laravel:
-   - **Windows (CMD):**
-     ```cmd
-     copy .env.example .env
-     ```
-   - **Git Bash / Linux / macOS:**
-     ```bash
-     cp .env.example .env
-     ```
-   Lalu jalankan:
-   ```bash
-   php artisan key:generate
-   ```
-   *(Pastikan pengaturan `DB_CONNECTION=pgsql`, `DB_HOST=127.0.0.1`, `DB_PORT=5432`, `DB_DATABASE=booking_lapangan`, `DB_USERNAME=postgres`, dan `DB_PASSWORD=postgres123` di `.env` sudah sesuai dengan `docker-compose.yml`).*
-
-4. **Jalankan Database dengan Docker Compose & Migrasi Tabel**
-   Pastikan aplikasi Docker Desktop sudah berjalan, lalu nyalakan kontainer database:
-   ```bash
-   docker compose up -d
-   ```
-   Setelah kontainer aktif, jalankan migrasi tabel Laravel:
-   ```bash
-   php artisan migrate
-   ```
-
-5. **Jalankan Server Lokal Laravel**
-   ```bash
-   php artisan serve
-   ```
-   Akses aplikasi melalui browser di `http://127.0.0.1:8000`.
-
-## Panduan Git Workflow & Struktur Branch
-
-Agar kode tidak saling menimpa, seluruh anggota tim wajib mengikuti aturan percabangan berikut:
-
-- **`main`**: Branch utama berisi kode rilis yang sudah stabil dan teruji. **Dilarang *push* langsung ke `main`.**
-- **`dev`**: Branch utama pengembangan dan tempat integrasi fitur dari seluruh anggota tim sebelum digabung ke `main`.
-- **Branch Fitur / Tugas (`feat/...`, `fix/...`, `docs/...`)**: Dibuat oleh masing-masing anggota dari branch `dev` sesuai tugas yang dikerjakan.
-
-### Alur Pengerjaan Tugas:
-1. Pastikan posisi berada di `dev` dan tarik pembaruan terbaru:
-   ```bash
-   git checkout dev
-   git pull origin dev
-   ```
-2. Buat branch baru dari `dev` sesuai tugas (contoh: `feat/auth-login`, `feat/booking-crud`, `feat/admin-dashboard`):
-   ```bash
-   git checkout -b feat/nama-fitur
-   ```
-3. Kerjakan kode, lalu *commit* dan *push* ke branch fitur tersebut:
-   ```bash
-   git add .
-   git commit -m "feat: deskripsi singkat perubahan"
-   git push -u origin feat/nama-fitur
-   ```
-4. Buka halaman GitHub repositori dan buat **Pull Request (PR)** dengan target **`base: dev` <- `compare: feat/nama-fitur`**.
-5. Setelah di-review dan dites, PR akan di-*merge* ke `dev`. Penggabungan `dev` ke `main` dilakukan di akhir pekan setelah seluruh integrasi dinyatakan aman.
+Konfigurasi Environment Variable BackendSalin file .env.example di dalam folder backend/ menjadi backend/.env:Windows (CMD / PowerShell):DOScopy backend\.env.example backend\.env
+Git Bash / Linux / macOS:   Bashcp backend/.env.example backend/.env
+(Pastikan APP_KEY sudah terisi serta pengaturan DB_CONNECTION=pgsql, DB_HOST=db, DB_PORT=5432, DB_DATABASE=booking_lapangan, DB_USERNAME=postgres, dan DB_PASSWORD=postgres123 di backend/.env sudah sesuai dengan docker-compose.yml).Build dan Jalankan Seluruh Kontainer dengan Docker ComposePastikan aplikasi Docker Desktop sudah berjalan, lalu nyalakan seluruh kontainer (db, backend, dan frontend) sekaligus menjalankan migrasi tabel Laravel secara otomatis:Bashdocker compose up -d --build
+Isi Data Awal / Seeder (Opsional)Jika database masih kosong dan membutuhkan data awal (akun admin, jenis olahraga, lapangan, dan jam operasional), jalankan seeder ke dalam kontainer backend:Bashdocker compose exec backend php artisan db:seed
+Akses Aplikasi & Cek Status KontainerBuka browser dan akses http://localhost:8080.Pastikan ketiga kontainer berstatus Up dan port database (5432) tidak terbuka ke host:   Bashdocker compose ps
+Panduan Git Workflow & Struktur Branch   Agar kode tidak saling menimpa, seluruh anggota tim wajib mengikuti aturan percabangan berikut:   main: Branch utama berisi kode rilis yang sudah stabil dan teruji. Dilarang push langsung ke main.   dev: Branch utama pengembangan dan tempat integrasi fitur dari seluruh anggota tim sebelum digabung ke main.   Branch Fitur / Tugas (feat/..., fix/..., docs/..., chore/...): Dibuat oleh masing-masing anggota dari branch dev sesuai tugas yang dikerjakan.   Alur Pengerjaan Tugas:Pastikan posisi berada di dev dan tarik pembaruan terbaru:Bashgit checkout dev
+git pull origin dev
+Buat branch baru dari dev sesuai tugas (contoh: feat/auth-login, feat/booking-crud, docs/update-readme):Bashgit checkout -b feat/nama-fitur
+Kerjakan kode, lalu commit dan push ke branch fitur tersebut:Bashgit add .
+git commit -m "feat: deskripsi singkat perubahan"
+git push -u origin feat/nama-fitur
+Buka halaman GitHub repositori dan buat Pull Request (PR) dengan target base: dev <- compare: feat/nama-fitur.Setelah di-review dan dites, PR akan di-merge ke dev. Penggabungan dev ke main dilakukan di akhir pekan setelah seluruh integrasi dinyatakan aman.
