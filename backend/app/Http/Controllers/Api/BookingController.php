@@ -61,15 +61,16 @@ class BookingController extends Controller
             ->where('day_of_week', $dayOfWeek)
             ->first();
 
-        if (
-            !$operatingHour ||
-            $operatingHour->is_closed ||
-            $validated['start_time'] < substr($operatingHour->open_time, 0, 5) ||
-            $end->format('H:i') > substr($operatingHour->close_time, 0, 5)
-        ) {
-            throw ValidationException::withMessages([
-                'booking_date' => ['Lapangan tutup atau waktu booking di luar jam operasional.'],
-            ]);
+        if ($operatingHour) {
+            if (
+                $operatingHour->is_closed ||
+                $validated['start_time'] < substr($operatingHour->open_time, 0, 5) ||
+                $end->format('H:i') > substr($operatingHour->close_time, 0, 5)
+            ) {
+                throw ValidationException::withMessages([
+                    'booking_date' => ['Lapangan tutup atau waktu booking di luar jam operasional.'],
+                ]);
+            }
         }
 
         $now = now();

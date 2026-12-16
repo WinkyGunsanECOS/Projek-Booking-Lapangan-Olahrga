@@ -49,10 +49,14 @@ class OperatingHourController extends Controller
                 return null;
             }
 
-            return $field->operatingHours()->create(
+            $created = $field->operatingHours()->create(
                 $this->hourValues($validated)
                     + ['day_of_week' => $validated['day_of_week']]
             );
+
+            $this->syncHolidayAcrossAllFields((int) $validated['day_of_week'], $validated);
+
+            return $created;
         });
 
         if (!$operatingHour) {
@@ -69,7 +73,7 @@ class OperatingHourController extends Controller
         ], 201);
     }
 
-    // Memperbarui jam operasional lapangan berdasarkan hari.
+    // Memperbarui jam operasional lapangan berdasarkan hari (sekaligus sinkronisasi hari libur ke semua lapangan).
     public function update(Request $request, int $fieldId, int $day): JsonResponse
     {
         if ($day < 1 || $day > 7) {
@@ -95,10 +99,14 @@ class OperatingHourController extends Controller
                 return null;
             }
 
-            return $field->operatingHours()->updateOrCreate(
+            $updated = $field->operatingHours()->updateOrCreate(
                 ['day_of_week' => $day],
                 $this->hourValues($validated)
             );
+
+            $this->syncHolidayAcrossAllFields($day, $validated);
+
+            return $updated;
         });
 
         if (!$operatingHour) {
@@ -113,6 +121,37 @@ class OperatingHourController extends Controller
             'message' => 'Jam operasional berhasil diperbarui.',
             'data' => $operatingHour,
         ]);
+    }
+
+    private function syncHolidayAcrossAllFields(int $day, array $validated): void
+    {
+        $allFieldIds = Field::query()->pluck('id');
+
+        foreach ($allFieldIds as $id) {
+            if ($validated['is_closed']) {
+                OperatingHour::query()->updateOrCreate(
+                    ['field_id' => $id, 'day_of_week' => $day],
+                    [
+                        'open_time' => null,
+                        'close_time' => null,
+                        'is_closed' => true,
+                    ]
+                );
+            } else {
+                $existing = OperatingHour::query()
+                    ->where('field_id', $id)
+                    ->where('day_of_week', $day)
+                    ->first();
+
+                if ($existing && $existing->is_closed) {
+                    $existing->update([
+                        'open_time' => $validated['open_time'] ?? '08:00',
+                        'close_time' => $validated['close_time'] ?? '22:00',
+                        'is_closed' => false,
+                    ]);
+                }
+            }
+        }
     }
 
     private function hourRules(): array

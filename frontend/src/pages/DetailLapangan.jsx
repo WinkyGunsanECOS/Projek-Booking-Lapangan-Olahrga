@@ -88,7 +88,16 @@ export default function DetailLapangan() {
           const list = Array.isArray(hoursRes.value)
             ? hoursRes.value
             : hoursRes.value?.data || []
-          setOperatingHours(list.filter((h) => String(h.field_id) === String(id)))
+          const fieldHours = list.filter((h) => String(h.field_id) === String(id))
+          setOperatingHours(fieldHours)
+
+          const firstOpenDate = dates.find((d) => {
+            const match = fieldHours.find((h) => Number(h.day_of_week) === d.isoDay)
+            return !Boolean(match?.is_closed)
+          })
+          if (firstOpenDate) {
+            setSelectedDate(firstOpenDate)
+          }
         }
       } catch {
         // Gunakan state fallback
@@ -96,12 +105,22 @@ export default function DetailLapangan() {
     }
 
     loadDetail()
-  }, [id])
+  }, [id, dates])
+
+  const closedIsoDays = useMemo(() => {
+    const set = new Set()
+    operatingHours.forEach((h) => {
+      if (Boolean(h.is_closed)) {
+        set.add(Number(h.day_of_week))
+      }
+    })
+    return set
+  }, [operatingHours])
 
   const daySchedule = useMemo(() => {
     const match = operatingHours.find((h) => Number(h.day_of_week) === selectedDate.isoDay)
     if (!match) return { open: 8, close: 22, isClosed: false }
-    if (match.is_closed) return { open: 8, close: 22, isClosed: true }
+    if (Boolean(match.is_closed)) return { open: 8, close: 22, isClosed: true }
     const open = parseInt((match.open_time || '08:00').slice(0, 2), 10)
     const close = parseInt((match.close_time || '22:00').slice(0, 2), 10)
     return { open, close, isClosed: false }
@@ -141,7 +160,7 @@ export default function DetailLapangan() {
   const total = selectedSlots.length * court.price
 
   const handleBookNow = () => {
-    if (selectedSlots.length === 0) return
+    if (selectedSlots.length === 0 || daySchedule.isClosed) return
     const startHour = selectedSlots[0]
     const spanDuration = selectedSlots[selectedSlots.length - 1] - startHour + 1
     navigate('/booking', {
@@ -240,30 +259,49 @@ export default function DetailLapangan() {
 
                 <div className="grid grid-cols-7 gap-[6px] w-full" role="radiogroup" aria-label="Pilih tanggal main">
                   {dates.map((d) => {
-                    const active = selectedDate.key === d.key
+                    const isDayClosed = closedIsoDays.has(d.isoDay)
+                    const active = !isDayClosed && selectedDate.key === d.key
                     return (
                       <button
                         key={d.key}
                         type="button"
                         role="radio"
                         aria-checked={active}
-                        onClick={() => setSelectedDate(d)}
-                        className={`flex flex-col items-center justify-center py-[11px] rounded-[8px] border cursor-pointer transition-colors ${
-                          active
-                            ? 'bg-[#f59e0b] border-[#f59e0b]'
-                            : 'bg-white border-[#e5e7eb] hover:border-[#f59e0b]'
+                        disabled={isDayClosed}
+                        onClick={() => {
+                          if (!isDayClosed) setSelectedDate(d)
+                        }}
+                        className={`flex flex-col items-center justify-center py-[11px] rounded-[8px] border transition-colors ${
+                          isDayClosed
+                            ? 'bg-[#f3f4f6] border-[#e5e7eb] text-[#9ca3af] cursor-not-allowed opacity-70'
+                            : active
+                              ? 'bg-[#f59e0b] border-[#f59e0b] cursor-pointer'
+                              : 'bg-white border-[#e5e7eb] hover:border-[#f59e0b] cursor-pointer'
                         }`}
                       >
                         <span
                           className={`font-semibold text-[12px] leading-4 tracking-[0.25px] ${
-                            active ? 'text-[#111827]' : 'text-[#6b7280]'
+                            isDayClosed
+                              ? 'text-[#9ca3af]'
+                              : active
+                                ? 'text-[#111827]'
+                                : 'text-[#6b7280]'
                           }`}
                         >
                           {d.day}
                         </span>
-                        <span className="font-semibold text-[16px] leading-6 text-[#111827]">
+                        <span
+                          className={`font-semibold text-[16px] leading-6 ${
+                            isDayClosed ? 'text-[#9ca3af] line-through' : 'text-[#111827]'
+                          }`}
+                        >
                           {d.num}
                         </span>
+                        {isDayClosed && (
+                          <span className="text-[10px] leading-3 font-medium text-[#9ca3af]">
+                            Libur
+                          </span>
+                        )}
                       </button>
                     )
                   })}
@@ -343,7 +381,7 @@ export default function DetailLapangan() {
                 <button
                   type="button"
                   onClick={handleBookNow}
-                  disabled={selectedSlots.length === 0}
+                  disabled={selectedSlots.length === 0 || daySchedule.isClosed}
                   className="bg-[#f59e0b] hover:bg-[#d97706] disabled:bg-[#e5e7eb] disabled:text-[#9ca3af] h-[48px] px-6 flex items-center justify-center w-full font-semibold text-[16px] leading-6 text-[#111827] cursor-pointer transition-colors"
                 >
                   Pesan Sekarang
