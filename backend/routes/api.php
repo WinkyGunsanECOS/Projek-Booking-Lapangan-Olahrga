@@ -72,4 +72,6 @@ Route::prefix('admin')
         Route::post('/operating-hours', [OperatingHourController::class, 'store']);
         Route::put('/operating-hours/{fieldId}/{day}', [OperatingHourController::class, 'update'])
             ->whereNumber(['fieldId', 'day']);
+        Route::put('/fields/{fieldId}/operating-hours/{day}', [OperatingHourController::class, 'update'])
+            ->whereNumber(['fieldId', 'day']);
     });
