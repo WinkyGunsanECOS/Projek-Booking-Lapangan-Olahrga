@@ -61,7 +61,7 @@ Dokumen ini berisi checklist acuan pengujian (*QA Testing Checklist*), tabel has
 - [x] Pengelola dapat memfilter laporan berdasarkan periode (`Hari Ini`, `7 Hari`, `Bulan Ini`, `Tahun Ini`).
 
 ### G. Tampilan & Responsivitas
-- [ ] Tata letak halaman Pelanggan dan Pengelola tampil responsif tanpa elemen terpotong di layar desktop maupun mobile.
+- [x] Tata letak halaman Pelanggan dan Pengelola tampil responsif tanpa elemen terpotong di layar desktop maupun mobile.
 
 ---
 
@@ -93,7 +93,7 @@ Selama proses pengujian QA ditemukan **3 kendala fungsional** terkait pengelolaa
 | **BUG-01** | Tanggal yang diset **Libur** oleh admin masih aktif dan dapat diklik pada halaman detail lapangan (`/lapangan/:id`). | Komponen `DetailLapangan.jsx` belum memetakan `day_of_week` (`1–7`) yang berstatus `is_closed` untuk menonaktifkan tombol tanggal. | Menambahkan pemetaan `closedIsoDays` pada `DetailLapangan.jsx` untuk menonaktifkan tombol tanggal (`disabled`), memberi label **Libur**, serta memilih otomatis tanggal buka terdekat. | **FIXED** |
 | **BUG-02** | Hari aktif yang tidak diset libur ikut terkena pesan error *"Lapangan tutup atau waktu booking di luar jam operasional"* saat konfirmasi booking. | Pada `BookingController.php`, kondisi `!$operatingHour` langsung dianggap tutup sehingga lapangan tanpa baris jadwal kustom di tabel `operating_hours` ikut tertolak. | Memperbarui validasi di `BookingController.php` agar jadwal yang belum dikustomisasi menggunakan jam operasional default (`08:00–22:00`), dan hanya memblokir jika baris `operating_hours` ada serta berstatus tutup/di luar jam. | **FIXED** |
 | **BUG-03** | Pengaturan hari **Libur** oleh admin hanya berlaku pada satu lapangan yang sedang dipilih, sementara lapangan lain masih dapat dipesan pada hari tersebut. | `OperatingHourController@update` hanya menyimpan status `is_closed` berdasarkan `field_id` yang dikirim tanpa menyinkronkan hari libur ke lapangan lainnya. | Menambahkan metode `syncHolidayAcrossAllFields()` pada `OperatingHourController.php` sehingga status hari libur otomatis diterapkan ke seluruh lapangan aktif. | **FIXED** |
-| **BUG-04** | Tampilan beranda pada layar mobile berantakan: gambar *hero* menumpuk di atas teks judul dan 5 kartu cabang olahraga terpotong/bertumpuk. | Layout *hero* dan *grid* kartu cabang olahraga pada frontend belum memiliki *breakpoint* responsif untuk layar kecil (mobile). | Dilaporkan ke tim frontend untuk penyesuaian CSS/Tailwind responsif (stack vertikal pada layar mobile). | **OPEN** |
+| **BUG-04** | Tampilan beranda pada layar mobile berantakan: gambar *hero* menumpuk di atas teks judul dan 5 kartu cabang olahraga terpotong/bertumpuk. | Layout *hero* dan *grid* kartu cabang olahraga pada frontend belum memiliki *breakpoint* responsif untuk layar kecil (mobile). | Dilaporkan ke tim frontend untuk penyesuaian CSS/Tailwind responsif (stack vertikal pada layar mobile). | **FIXED** |
 
 ---
 
