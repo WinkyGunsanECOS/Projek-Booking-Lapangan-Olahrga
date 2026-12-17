@@ -2,6 +2,8 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import Landing from './pages/Landing'
 import Login from './pages/Login'
 import Registrasi from './pages/Registrasi'
+import ForgotPassword from './pages/ForgotPassword'
+import ResetPassword from './pages/ResetPassword'
 import Beranda from './pages/Beranda'
 import DaftarLapangan from './pages/DaftarLapangan'
 import DetailLapangan from './pages/DetailLapangan'
@@ -47,6 +49,8 @@ export default function App() {
         <Route path="/" element={<Landing />} />
         <Route path="/login" element={<Login />} />
         <Route path="/registrasi" element={<Registrasi />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/reset-password/:token" element={<ResetPassword />} />
 
         <Route path="/beranda" element={<RequireCustomer><Beranda /></RequireCustomer>} />
         <Route path="/lapangan" element={<RequireCustomer><DaftarLapangan /></RequireCustomer>} />

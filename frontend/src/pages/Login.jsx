@@ -115,6 +115,12 @@ export default function Login() {
                   </div>
                 )}
               </div>
+
+              <div className="flex justify-end w-full">
+                <Link to="/forgot-password" className="font-medium text-[#111827] text-[14px] leading-[20px] underline decoration-1">
+                  Lupa Password?
+                </Link>
+              </div>
               <button
                 type="submit"
                 disabled={loading}
