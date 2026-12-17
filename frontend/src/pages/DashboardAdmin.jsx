@@ -224,11 +224,11 @@ export default function DashboardAdmin() {
   const recentBookings = bookings.slice(0, 5)
 
   return (
-    <div className="min-h-screen bg-[#fafaf9] flex w-full">
+    <div className="min-h-screen bg-[#fafaf9] flex flex-col lg:flex-row w-full">
       <AdminSidebar active="dashboard" />
 
-      <main className="flex-1 min-w-0 p-8 flex flex-col gap-8">
-        <div className="flex items-end justify-between gap-4 w-full">
+      <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 flex flex-col gap-6 lg:gap-8">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 sm:gap-4 w-full">
           <div className="flex flex-col gap-1">
             <h1 className="font-bold text-[36px] leading-[44px] tracking-[-0.75px] text-[#111827]">
               Dashboard Pengelola

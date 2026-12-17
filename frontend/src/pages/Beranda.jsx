@@ -183,10 +183,10 @@ export default function Beranda() {
               {loading ? (
                 <p className="text-[15px] text-[#6b7280]">Memuat jadwal booking Anda...</p>
               ) : upcomingBooking ? (
-                <div className="flex gap-6 items-center w-full">
+                <div className="flex flex-col sm:flex-row gap-4 sm:gap-6 sm:items-center w-full">
                   <Link
                     to={`/lapangan/${upcomingBooking.field_id || upcomingBooking.field?.id || 1}`}
-                    className="border border-[#e5e7eb] rounded-[8px] h-[112px] w-[160px] overflow-hidden relative shrink-0 block"
+                    className="border border-[#e5e7eb] rounded-[8px] h-[160px] sm:h-[112px] w-full sm:w-[160px] overflow-hidden relative shrink-0 block"
                   >
                     <img
                       src={upcomingBooking.field?.image_url || fotoFutsalA1}
@@ -268,7 +268,7 @@ export default function Beranda() {
                 <Link
                   key={sport.name}
                   to={`/lapangan?olahraga=${encodeURIComponent(sport.name)}`}
-                  className="bg-white border border-[#e5e7eb] hover:border-[#f59e0b] shadow-[0px_1px_1.5px_rgba(17,24,39,0.06)] p-[25px] flex flex-col gap-3 items-start transition-colors"
+                  className="bg-white border border-[#e5e7eb] hover:border-[#f59e0b] shadow-[0px_1px_1.5px_rgba(17,24,39,0.06)] p-4 sm:p-[25px] flex flex-col gap-3 items-start transition-colors"
                 >
                   <div className="bg-[#fef3c7] rounded-[8px] size-[44px] flex items-center justify-center shrink-0">
                     <img src={sport.icon} alt="" className="size-6" />

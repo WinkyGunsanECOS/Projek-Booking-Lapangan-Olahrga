@@ -61,10 +61,10 @@ export default function Login() {
 
   return (
     <div className="flex flex-col items-start w-full bg-[#fafaf9] font-['Inter']">
-      <div className="flex items-start justify-center min-h-[1024px] w-full">
+      <div className="flex items-center lg:items-start justify-center min-h-screen lg:min-h-[1024px] w-full">
         <AuthAsideJaguar logo={imgLogo} />
-        <main className="bg-[#fafaf9] flex flex-1 items-center justify-center min-w-px px-[32px] self-stretch">
-          <section className="bg-white border border-[#e5e7eb] flex flex-1 flex-col gap-[24px] items-start max-w-[440px] min-w-px p-[33px] shadow-[0px_1px_1.5px_rgba(17,24,39,0.06),0px_1px_1px_rgba(17,24,39,0.04)]">
+        <main className="bg-[#fafaf9] flex flex-1 items-center justify-center min-w-px px-4 sm:px-[32px] py-8 lg:py-0 self-stretch">
+          <section className="bg-white border border-[#e5e7eb] flex flex-1 flex-col gap-[24px] items-start max-w-[440px] min-w-px p-6 sm:p-[33px] shadow-[0px_1px_1.5px_rgba(17,24,39,0.06),0px_1px_1px_rgba(17,24,39,0.04)]">
             <div className="flex flex-col gap-[4px] items-start w-full">
               <h1 className="font-bold text-[#111827] text-[28px] leading-[36px] tracking-[-0.5px] w-full">Masuk</h1>
               <p className="text-[#6b7280] text-[16px] leading-[24px] w-full">Masuk ke akun Jaguar Space Anda untuk mulai memesan.</p>

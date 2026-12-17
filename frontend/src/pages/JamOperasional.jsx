@@ -147,10 +147,10 @@ export default function JamOperasional() {
   }
 
   return (
-    <div className="min-h-screen bg-[#fafaf9] flex w-full">
+    <div className="min-h-screen bg-[#fafaf9] flex flex-col lg:flex-row w-full">
       <AdminSidebar active="jam" />
 
-      <main className="flex-1 min-w-0 p-8 flex flex-col gap-6">
+      <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 flex flex-col gap-6">
         <div className="flex flex-wrap items-end justify-between gap-4 w-full">
           <div className="flex flex-col gap-1">
             <h1 className="font-bold text-[36px] leading-[44px] tracking-[-0.75px] text-[#111827]">
@@ -161,7 +161,7 @@ export default function JamOperasional() {
             </p>
           </div>
 
-          <label className="flex flex-col gap-[6px] w-[320px] shrink-0">
+          <label className="flex flex-col gap-[6px] w-full sm:w-[320px] shrink-0">
             <span className="font-medium text-[14px] leading-5 text-[#111827]">
               Pilih Lapangan
             </span>

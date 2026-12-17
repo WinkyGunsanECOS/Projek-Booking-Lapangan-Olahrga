@@ -236,7 +236,7 @@ export default function DetailLapangan() {
               </div>
             </section>
 
-            <aside className="lg:col-span-5 bg-white border border-[#e5e7eb] shadow-[0px_1px_1.5px_rgba(17,24,39,0.06),0px_1px_1px_rgba(17,24,39,0.04)] p-[25px] flex flex-col gap-6">
+            <aside className="lg:col-span-5 bg-white border border-[#e5e7eb] shadow-[0px_1px_1.5px_rgba(17,24,39,0.06),0px_1px_1px_rgba(17,24,39,0.04)] p-4 sm:p-[25px] flex flex-col gap-6">
               <div className="border-b border-[#e5e7eb] pb-4 flex items-baseline justify-between w-full">
                 <span className="text-[16px] leading-6 text-[#6b7280]">Tarif Sewa</span>
                 <p className="flex items-baseline gap-1">
@@ -338,7 +338,7 @@ export default function DetailLapangan() {
                     Lapangan tutup pada tanggal ini. Silakan pilih tanggal lain.
                   </p>
                 ) : (
-                  <div className="grid grid-cols-4 gap-[10px] w-full">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-[10px] w-full">
                     {availableSlots.map((slot) => {
                       const isSelected = selectedSlots.includes(slot.hour)
                       if (slot.disabled) {

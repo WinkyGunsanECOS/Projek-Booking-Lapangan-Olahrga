@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import imgLogo from '../assets/Landing/logo.png';
 import imgHero from '../assets/Landing/hero.png';
@@ -37,49 +38,82 @@ const featured = [
 const scrollTo = (id) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
 
 export default function Landing() {
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  const handleNavClick = (id) => {
+    setMenuOpen(false);
+    scrollTo(id);
+  };
+
   return (
-    <div className="flex flex-col items-start w-full bg-[#fafaf9] font-['Inter']">
-      <div className="flex flex-col items-start min-h-[1024px] w-full">
+    <div className="flex flex-col items-start w-full bg-[#fafaf9] font-['Inter'] overflow-x-hidden">
+      <div className="flex flex-col items-start min-h-screen lg:min-h-[1024px] w-full">
         {/* Header */}
-        <header className="bg-white border-[#e5e7eb] border-b flex flex-col items-start pb-px px-[120px] w-full">
-          <div className="h-[80px] max-w-[1200px] w-full">
-            <div className="flex items-center justify-between max-w-[inherit] px-[24px] size-full">
+        <header className="bg-white border-[#e5e7eb] border-b flex flex-col items-start pb-px px-4 sm:px-6 lg:px-[120px] w-full">
+          <div className="h-[80px] max-w-[1200px] mx-auto w-full">
+            <div className="flex items-center justify-between px-0 lg:px-[24px] size-full">
               <Link to="/" className="flex gap-[12px] items-center rounded-[8px]">
                 <div className="relative shrink-0 size-[40px]">
                   <img alt="" className="absolute inset-0 max-w-none object-cover pointer-events-none size-full" src={imgLogo} />
                 </div>
                 <span className="font-semibold text-[#111827] text-[20px] leading-[28px] tracking-[-0.5px] whitespace-nowrap">Jaguar Space</span>
               </Link>
-              <nav className="flex gap-[8px] items-center">
+              <nav className="hidden md:flex gap-[8px] items-center">
                 <button type="button" onClick={() => scrollTo('olahraga')} className="px-[16px] py-[8px] font-semibold text-[#6b7280] text-[16px] leading-[24px] whitespace-nowrap cursor-pointer hover:text-[#111827]">Olahraga</button>
                 <button type="button" onClick={() => scrollTo('cara-kerja')} className="px-[16px] py-[8px] font-semibold text-[#6b7280] text-[16px] leading-[24px] whitespace-nowrap cursor-pointer hover:text-[#111827]">Cara Kerja</button>
                 <button type="button" onClick={() => scrollTo('lapangan')} className="px-[16px] py-[8px] font-semibold text-[#6b7280] text-[16px] leading-[24px] whitespace-nowrap cursor-pointer hover:text-[#111827]">Lapangan</button>
               </nav>
-              <div className="flex gap-[8px] items-center">
+              <div className="hidden md:flex gap-[8px] items-center">
                 <Link to="/login" className="bg-white border border-[#e5e7eb] flex h-[48px] items-center justify-center px-[21px] py-px font-semibold text-[#111827] text-[16px] leading-[24px]">Masuk</Link>
                 <Link to="/registrasi" className="bg-[#f59e0b] flex h-[48px] items-center justify-center px-[20px] font-semibold text-[#111827] text-[16px] leading-[24px]">Daftar</Link>
               </div>
+              <button
+                type="button"
+                aria-label="Toggle menu"
+                aria-expanded={menuOpen}
+                onClick={() => setMenuOpen((prev) => !prev)}
+                className="md:hidden inline-flex items-center justify-center p-2 border border-[#e5e7eb] text-[#111827] cursor-pointer"
+              >
+                <svg className="size-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  {menuOpen ? (
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                  ) : (
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+                  )}
+                </svg>
+              </button>
             </div>
           </div>
+          {menuOpen && (
+            <div className="md:hidden w-full border-t border-[#e5e7eb] py-4 flex flex-col gap-3">
+              <button type="button" onClick={() => handleNavClick('olahraga')} className="text-left px-2 py-2 font-semibold text-[#6b7280] text-[16px] hover:text-[#111827] cursor-pointer">Olahraga</button>
+              <button type="button" onClick={() => handleNavClick('cara-kerja')} className="text-left px-2 py-2 font-semibold text-[#6b7280] text-[16px] hover:text-[#111827] cursor-pointer">Cara Kerja</button>
+              <button type="button" onClick={() => handleNavClick('lapangan')} className="text-left px-2 py-2 font-semibold text-[#6b7280] text-[16px] hover:text-[#111827] cursor-pointer">Lapangan</button>
+              <div className="flex gap-2 pt-2 border-t border-[#e5e7eb]">
+                <Link to="/login" onClick={() => setMenuOpen(false)} className="flex-1 bg-white border border-[#e5e7eb] flex h-[44px] items-center justify-center px-4 font-semibold text-[#111827] text-[16px]">Masuk</Link>
+                <Link to="/registrasi" onClick={() => setMenuOpen(false)} className="flex-1 bg-[#f59e0b] flex h-[44px] items-center justify-center px-4 font-semibold text-[#111827] text-[16px]">Daftar</Link>
+              </div>
+            </div>
+          )}
         </header>
 
         {/* Main */}
-        <main className="flex flex-col items-start px-[120px] w-full">
-          <div className="flex flex-col gap-[48px] items-start max-w-[1200px] px-[24px] py-[48px] w-full">
+        <main className="flex flex-col items-start px-4 sm:px-6 lg:px-[120px] w-full">
+          <div className="flex flex-col gap-10 lg:gap-[48px] items-start max-w-[1200px] mx-auto px-0 lg:px-[24px] py-8 lg:py-[48px] w-full">
             {/* Hero */}
-            <section className="grid grid-cols-12 gap-x-[32px] gap-y-[32px] grid-rows-[350px] w-full">
-              <div className="col-span-6 flex flex-col gap-[24px] items-start self-center">
+            <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:grid-rows-[350px] w-full">
+              <div className="lg:col-span-6 flex flex-col gap-5 lg:gap-[24px] items-start self-center">
                 <div className="bg-[#fef3c7] flex gap-[8px] items-center px-[12px] py-[4px] rounded-full">
                   <span className="relative shrink-0 size-[16px]">
                     <img alt="" className="absolute block inset-0 max-w-none size-full" src={iconClock} />
                   </span>
                   <span className="font-semibold text-[#92400e] text-[12px] leading-[16px] tracking-[0.25px] whitespace-nowrap">Buka Setiap Hari · 08.00–22.00 WIB</span>
                 </div>
-                <h1 className="font-bold text-[#111827] text-[36px] leading-[44px] tracking-[-0.75px] whitespace-nowrap">Pesan Lapangan Tanpa Antre</h1>
-                <div className="max-w-[738px] pr-[17.94px]">
-                  <p className="text-[#6b7280] text-[18px] leading-[28px] whitespace-nowrap">
-                    Pilih dari 17 lapangan olahraga berstandar turnamen—mulai dari<br />
-                    Futsal hingga Padel—cek jadwal kosong secara langsung, dan<br />
+                <h1 className="font-bold text-[#111827] text-[28px] sm:text-[36px] leading-[36px] sm:leading-[44px] tracking-[-0.75px] lg:whitespace-nowrap">Pesan Lapangan Tanpa Antre</h1>
+                <div className="max-w-[738px] lg:pr-[17.94px]">
+                  <p className="text-[#6b7280] text-[16px] sm:text-[18px] leading-[26px] sm:leading-[28px] lg:whitespace-nowrap">
+                    Pilih dari 17 lapangan olahraga berstandar turnamen—mulai dari<br className="hidden lg:inline" />{' '}
+                    Futsal hingga Padel—cek jadwal kosong secara langsung, dan<br className="hidden lg:inline" />{' '}
                     konfirmasi dalam hitungan detik.
                   </p>
                 </div>
@@ -92,7 +126,7 @@ export default function Landing() {
                   </Link>
                 </div>
               </div>
-              <div className="col-span-6 bg-[#f3f4f6] border border-[#e5e7eb] overflow-hidden p-px relative shadow-[0px_10px_20px_-5px_rgba(17,24,39,0.08)]">
+              <div className="lg:col-span-6 w-full h-[220px] sm:h-[280px] lg:h-auto bg-[#f3f4f6] border border-[#e5e7eb] overflow-hidden p-px relative shadow-[0px_10px_20px_-5px_rgba(17,24,39,0.08)]">
                 <div className="relative size-full overflow-hidden">
                   <img alt="Lapangan olahraga modern di Jaguar Space" className="absolute inset-0 max-w-none object-cover pointer-events-none size-full" src={imgHero} />
                 </div>
@@ -102,15 +136,15 @@ export default function Landing() {
             {/* Jenis olahraga */}
             <section id="olahraga" className="flex flex-col gap-[24px] items-start w-full">
               <div className="flex flex-col gap-[4px] items-start w-full">
-                <h2 className="font-bold text-[#111827] text-[28px] leading-[36px] tracking-[-0.5px] w-full">Pilihan Cabang Olahraga</h2>
+                <h2 className="font-bold text-[#111827] text-[24px] sm:text-[28px] leading-[32px] sm:leading-[36px] tracking-[-0.5px] w-full">Pilihan Cabang Olahraga</h2>
                 <p className="text-[#6b7280] text-[16px] leading-[24px] w-full">Tersedia lima cabang olahraga favorit dengan tarif transparan per jam.</p>
               </div>
-              <div className="flex gap-[16px] items-stretch justify-center w-full">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-[16px] w-full">
                 {sports.map((s) => (
                   <Link
                     key={s.name}
                     to="/lapangan"
-                    className="bg-white border border-[#e5e7eb] flex flex-1 flex-col gap-[16px] items-start min-w-px p-[25px] shadow-[0px_1px_1.5px_rgba(17,24,39,0.06)] hover:border-[#f59e0b]"
+                    className="bg-white border border-[#e5e7eb] flex flex-col justify-between gap-[16px] items-start p-5 lg:p-[25px] shadow-[0px_1px_1.5px_rgba(17,24,39,0.06)] hover:border-[#f59e0b]"
                   >
                     <div className="flex flex-col gap-[12px] items-start w-full">
                       <div className="bg-[#fef3c7] flex items-center justify-center rounded-[8px] size-[44px]">
@@ -124,7 +158,7 @@ export default function Landing() {
                       </div>
                     </div>
                     <div className="border-[#e5e7eb] border-t w-full pb-[1.5px] pt-[15.5px]">
-                      <p className="font-medium text-[#111827] text-[14px] leading-[20px] whitespace-nowrap">{s.price}</p>
+                      <p className="font-medium text-[#111827] text-[14px] leading-[20px]">{s.price}</p>
                     </div>
                   </Link>
                 ))}
@@ -132,16 +166,16 @@ export default function Landing() {
             </section>
 
             {/* Cara kerja */}
-            <section id="cara-kerja" className="bg-white border border-[#e5e7eb] flex flex-col gap-[24px] items-start p-[33px] shadow-[0px_1px_1.5px_rgba(17,24,39,0.06)] w-full">
+            <section id="cara-kerja" className="bg-white border border-[#e5e7eb] flex flex-col gap-[24px] items-start p-5 sm:p-[33px] shadow-[0px_1px_1.5px_rgba(17,24,39,0.06)] w-full">
               <div className="flex flex-col gap-[4px] items-start w-full">
-                <h2 className="font-bold text-[#111827] text-[28px] leading-[36px] tracking-[-0.5px] w-full">Cara Kerja</h2>
+                <h2 className="font-bold text-[#111827] text-[24px] sm:text-[28px] leading-[32px] sm:leading-[36px] tracking-[-0.5px] w-full">Cara Kerja</h2>
                 <p className="text-[#6b7280] text-[16px] leading-[24px] w-full">Tiga langkah cepat untuk mengamankan jadwal bermain Anda.</p>
               </div>
-              <div className="flex gap-[24px] items-start justify-center w-full">
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 lg:gap-[24px] w-full">
                 {steps.map((s) => (
                   <div
                     key={s.title}
-                    className={`bg-[#fafaf9] border border-[#e5e7eb] flex flex-1 flex-col gap-[12px] items-start min-w-px px-[17px] pt-[17px] ${s.tall ? 'pb-[41px]' : 'pb-[17px]'}`}
+                    className={`bg-[#fafaf9] border border-[#e5e7eb] flex flex-col gap-[12px] items-start px-[17px] pt-[17px] pb-[17px] ${s.tall ? 'lg:pb-[41px]' : ''}`}
                   >
                     <div className="bg-[#111827] flex items-center justify-center rounded-[8px] size-[44px]">
                       <span className="relative shrink-0 size-[22px]">
@@ -153,7 +187,8 @@ export default function Landing() {
                       {s.lines.map((l, i) => (
                         <span key={l}>
                           {l}
-                          {i < s.lines.length - 1 && <br />}
+                          {i < s.lines.length - 1 && <br className="hidden lg:inline" />}
+                          {i < s.lines.length - 1 && ' '}
                         </span>
                       ))}
                     </p>
@@ -164,18 +199,18 @@ export default function Landing() {
 
             {/* Lapangan unggulan */}
             <section id="lapangan" className="flex flex-col gap-[24px] items-start w-full">
-              <div className="flex items-end justify-between w-full">
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 w-full">
                 <div className="flex flex-col gap-[4px] items-start">
-                  <h2 className="font-bold text-[#111827] text-[28px] leading-[36px] tracking-[-0.5px] whitespace-nowrap w-full">Lapangan Unggulan</h2>
-                  <p className="text-[#6b7280] text-[16px] leading-[24px] whitespace-nowrap w-full">Arena favorit pelanggan dengan fasilitas terbaik minggu ini.</p>
+                  <h2 className="font-bold text-[#111827] text-[24px] sm:text-[28px] leading-[32px] sm:leading-[36px] tracking-[-0.5px] lg:whitespace-nowrap w-full">Lapangan Unggulan</h2>
+                  <p className="text-[#6b7280] text-[16px] leading-[24px] lg:whitespace-nowrap w-full">Arena favorit pelanggan dengan fasilitas terbaik minggu ini.</p>
                 </div>
                 <Link to="/lapangan" className="font-semibold text-[#6b7280] text-[16px] leading-[24px] whitespace-nowrap hover:text-[#111827]">Lihat Semua Lapangan</Link>
               </div>
-              <div className="flex gap-[24px] items-start justify-center w-full">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-[24px] w-full">
                 {featured.map((f) => (
                   <article
                     key={f.id}
-                    className="bg-white border border-[#e5e7eb] flex flex-1 flex-col items-start justify-between min-w-px overflow-hidden p-px self-stretch shadow-[0px_1px_3px_rgba(17,24,39,0.06),0px_1px_2px_rgba(17,24,39,0.04)]"
+                    className="bg-white border border-[#e5e7eb] flex flex-col items-start justify-between overflow-hidden p-px shadow-[0px_1px_3px_rgba(17,24,39,0.06),0px_1px_2px_rgba(17,24,39,0.04)]"
                   >
                     <div className="flex flex-col items-start w-full">
                       <div className="aspect-[16/10] bg-[#f3f4f6] overflow-hidden relative w-full">
@@ -204,15 +239,15 @@ export default function Landing() {
 
         {/* Footer */}
         <div className="flex flex-col items-start pt-[48px] w-full">
-          <footer className="bg-white border-[#e5e7eb] border-t flex flex-col items-start pt-px px-[120px] w-full">
-            <div className="max-w-[1200px] w-full">
-              <div className="flex items-center justify-between max-w-[inherit] p-[24px] size-full">
-                <div className="flex gap-[8px] items-center">
+          <footer className="bg-white border-[#e5e7eb] border-t flex flex-col items-start pt-px px-4 sm:px-6 lg:px-[120px] w-full">
+            <div className="max-w-[1200px] mx-auto w-full">
+              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 p-4 sm:p-[24px] w-full">
+                <div className="flex flex-wrap gap-[8px] items-center">
                   <span className="font-semibold text-[#111827] text-[16px] leading-[24px] whitespace-nowrap">Jaguar Space</span>
-                  <span className="text-[#6b7280] text-[16px] leading-[24px] whitespace-nowrap">·</span>
-                  <span className="text-[#6b7280] text-[16px] leading-[24px] whitespace-nowrap">Jam Operasional 08.00–22.00 WIB</span>
+                  <span className="text-[#6b7280] text-[16px] leading-[24px]">·</span>
+                  <span className="text-[#6b7280] text-[16px] leading-[24px]">Jam Operasional 08.00–22.00 WIB</span>
                 </div>
-                <span className="text-[#6b7280] text-[16px] leading-[24px] whitespace-nowrap">© 2026 Jaguar Space. Semua hak dilindungi.</span>
+                <span className="text-[#6b7280] text-[14px] sm:text-[16px] leading-[24px]">© 2026 Jaguar Space. Semua hak dilindungi.</span>
               </div>
             </div>
           </footer>

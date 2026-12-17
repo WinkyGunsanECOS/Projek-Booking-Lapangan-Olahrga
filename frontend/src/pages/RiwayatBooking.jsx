@@ -115,7 +115,7 @@ export default function RiwayatBooking() {
       <UserNavbar active="riwayat" />
 
       <main className="w-full px-6 lg:px-[120px] flex-1">
-        <div className="max-w-[1200px] mx-auto w-full pt-[48px] pb-[201px] flex flex-col gap-6">
+        <div className="max-w-[1200px] mx-auto w-full pt-8 lg:pt-[48px] pb-12 lg:pb-[201px] flex flex-col gap-6">
           <div className="flex flex-col gap-2 w-full">
             <h1 className="font-bold text-[36px] leading-[44px] tracking-[-0.75px] text-[#111827]">
               Riwayat Booking
@@ -148,7 +148,7 @@ export default function RiwayatBooking() {
               })}
             </div>
 
-            <label className="relative w-[288px] block">
+            <label className="relative w-full sm:w-[288px] block">
               <img
                 src={iconSearch}
                 alt=""

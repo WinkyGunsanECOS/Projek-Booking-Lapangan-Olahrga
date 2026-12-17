@@ -1,10 +1,10 @@
 export default function AuthAsideJaguar({ logo }) {
   return (
-    <aside className="bg-[#111827] flex flex-1 flex-col gap-[292px] items-start min-w-px p-[48px]">
+    <aside className="hidden lg:flex bg-[#111827] flex-1 flex-col gap-[292px] items-start min-w-px p-[48px]">
       <div className="flex flex-col items-start w-full">
         <p className="font-['Inter'] font-semibold text-[#e5e7eb] text-[16px] leading-[24px] w-full">Jaguar Space</p>
       </div>
-      <div className="flex flex-col gap-[24px] items-start max-w-[512px] py-[32px] w-[512px]">
+      <div className="flex flex-col gap-[24px] items-start max-w-[512px] py-[32px] w-full">
         <div className="flex gap-[16px] items-center">
           <div className="relative shrink-0 size-[64px]">
             <img alt="" className="absolute inset-0 max-w-none object-cover pointer-events-none size-full" src={logo} />
