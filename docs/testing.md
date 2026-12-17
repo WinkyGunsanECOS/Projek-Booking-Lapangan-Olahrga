@@ -38,6 +38,8 @@ Dokumen ini berisi checklist acuan pengujian (*QA Testing Checklist*), tabel has
 - [x] Pengelola dapat menghapus atau menonaktifkan lapangan yang sedang tidak tersedia (*maintenance*).
 - [x] Pengelola dapat mengatur jam operasional dan hari libur lapangan secara global.
 - [x] Perubahan data lapangan, jam operasional, dan hari libur langsung tersinkronisasi di seluruh halaman lapangan pelanggan.
+- [x] Sistem menolak input URL foto lapangan jika format tidak valid.
+- [x] Sistem menolak penghapusan lapangan yang masih memiliki riwayat booking.
 
 ### D. Pemesanan / Booking Lapangan (Pelanggan)
 - [x] Pelanggan dapat melihat daftar lapangan beserta detail harga dan kalender ketersediaan.
@@ -56,6 +58,10 @@ Dokumen ini berisi checklist acuan pengujian (*QA Testing Checklist*), tabel has
 ### F. Laporan & Rekapitulasi (Pengelola)
 - [x] Dashboard Pengelola menampilkan ringkasan data pemesanan dan statistik yang akurat.
 - [x] Halaman Laporan (`/admin/laporan`) menghitung total pendapatan dan rincian per lapangan hanya dari transaksi berstatus terkonfirmasi (`Paid`).
+- [x] Pengelola dapat memfilter laporan berdasarkan periode (`Hari Ini`, `7 Hari`, `Bulan Ini`, `Tahun Ini`).
+
+### G. Tampilan & Responsivitas
+- [ ] Tata letak halaman Pelanggan dan Pengelola tampil responsif tanpa elemen terpotong di layar desktop maupun mobile.
 
 ---
 
@@ -71,6 +77,10 @@ Dokumen ini berisi checklist acuan pengujian (*QA Testing Checklist*), tabel has
 | **TC-06** | Pembayaran | Pelanggan menyelesaikan pembayaran simulasi pada halaman `/pembayaran`. | Status berubah menjadi `paid` dan tercatat di riwayat serta laporan admin. | Sesuai harapan. | **PASS** |
 | **TC-07** | Pembatalan (*Cancel*) | Pelanggan membatalkan booking berstatus `pending` dari halaman `/riwayat`. | Status berubah menjadi `cancelled` dan slot jam langsung kembali terbuka. | Sesuai harapan. | **PASS** |
 | **TC-08** | Laporan Admin | Admin membuka `/admin/laporan` untuk melihat rekap pendapatan. | Total pendapatan dihitung akurat hanya dari transaksi berstatus `Paid`. | Sesuai harapan. | **PASS** |
+| **TC-09** | UI/UX Responsif | Membuka halaman katalog, booking, dan admin di layar desktop & mobile. | Tata letak menyesuaikan layar, tidak ada tombol/teks terpotong. | Pada layar mobile, gambar hero menutupi teks judul dan kartu cabang olahraga saling bertumpuk (`BUG-04`). | **FAIL** |
+| **TC-10** | Validasi Foto | Admin memasukkan alamat lokal/format tidak valid pada kolom URL foto lapangan. | Sistem menolak input dan menampilkan pesan error validasi URL. | Sesuai harapan (*"The image url field must be a valid URL."*). | **PASS** |
+| **TC-11** | Proteksi Hapus | Admin mencoba menghapus lapangan yang masih memiliki riwayat booking. | Sistem menolak penghapusan dan menampilkan pesan peringatan. | Sesuai harapan (*"Lapangan tidak dapat dihapus karena memiliki riwayat booking."*). | **PASS** |
+| **TC-12** | Filter Laporan | Admin mengganti filter periode (`Hari Ini`, `7 Hari`, `Bulan Ini`, `Tahun Ini`) pada `/admin/laporan`. | Data pendapatan, grafik, dan tabel rincian diperbarui sesuai periode tanpa error. | Sesuai harapan. | **PASS** |
 
 ---
 
@@ -83,6 +93,7 @@ Selama proses pengujian QA ditemukan **3 kendala fungsional** terkait pengelolaa
 | **BUG-01** | Tanggal yang diset **Libur** oleh admin masih aktif dan dapat diklik pada halaman detail lapangan (`/lapangan/:id`). | Komponen `DetailLapangan.jsx` belum memetakan `day_of_week` (`1–7`) yang berstatus `is_closed` untuk menonaktifkan tombol tanggal. | Menambahkan pemetaan `closedIsoDays` pada `DetailLapangan.jsx` untuk menonaktifkan tombol tanggal (`disabled`), memberi label **Libur**, serta memilih otomatis tanggal buka terdekat. | **FIXED** |
 | **BUG-02** | Hari aktif yang tidak diset libur ikut terkena pesan error *"Lapangan tutup atau waktu booking di luar jam operasional"* saat konfirmasi booking. | Pada `BookingController.php`, kondisi `!$operatingHour` langsung dianggap tutup sehingga lapangan tanpa baris jadwal kustom di tabel `operating_hours` ikut tertolak. | Memperbarui validasi di `BookingController.php` agar jadwal yang belum dikustomisasi menggunakan jam operasional default (`08:00–22:00`), dan hanya memblokir jika baris `operating_hours` ada serta berstatus tutup/di luar jam. | **FIXED** |
 | **BUG-03** | Pengaturan hari **Libur** oleh admin hanya berlaku pada satu lapangan yang sedang dipilih, sementara lapangan lain masih dapat dipesan pada hari tersebut. | `OperatingHourController@update` hanya menyimpan status `is_closed` berdasarkan `field_id` yang dikirim tanpa menyinkronkan hari libur ke lapangan lainnya. | Menambahkan metode `syncHolidayAcrossAllFields()` pada `OperatingHourController.php` sehingga status hari libur otomatis diterapkan ke seluruh lapangan aktif. | **FIXED** |
+| **BUG-04** | Tampilan beranda pada layar mobile berantakan: gambar *hero* menumpuk di atas teks judul dan 5 kartu cabang olahraga terpotong/bertumpuk. | Layout *hero* dan *grid* kartu cabang olahraga pada frontend belum memiliki *breakpoint* responsif untuk layar kecil (mobile). | Dilaporkan ke tim frontend untuk penyesuaian CSS/Tailwind responsif (stack vertikal pada layar mobile). | **OPEN** |
 
 ---
 
